@@ -1,0 +1,122 @@
+// Waves: five named patterns that escalate in a readable way, each announced
+// on screen with its name. A wave is a spawn queue; the wave clears when the
+// queue is empty and no meteor is left alive, then a short intermission
+// starts the next one, harder and faster.
+
+import { PATTERNS, SPAWN, WAVE } from './config.js';
+import { spawnMeteor } from './meteors.js';
+
+export function createWaves() {
+  return {
+    wave: 0,
+    /** Meteors still to spawn in this wave: { kind, delay, point? }. */
+    queue: [],
+    spawnTimer: 0,
+    /** { text, subtext, t } while the banner is up, else null. */
+    banner: null,
+    /** Seconds of breather before the next wave starts. */
+    intermission: 0,
+    /** True while the wave is running (queue or live meteors). */
+    active: false,
+    pattern: '',
+  };
+}
+
+/** How many meteors a wave throws, growing with the wave number. */
+function waveCount(wave) {
+  return Math.min(26, 4 + wave * 2);
+}
+
+/** Which pattern a wave uses: the five rotate, then repeat harder. */
+export function patternForWave(wave) {
+  return PATTERNS[(wave - 1) % PATTERNS.length];
+}
+
+/** The banner line for a wave: its number, its pattern, and a one-line read. */
+function bannerFor(wave, pattern) {
+  const reads = {
+    LINE: 'ONE FILE — SLING THEM ALL',
+    FAN: 'A SPREAD — WATCH THE EDGES',
+    SPIRAL: 'THEY CURL IN — MIND THE GAPS',
+    SPLITTERS: 'THEY BREAK APART — HIT THEM TWICE',
+    'HEAVY ESCORT': 'ARMOURED — TWO HITS EACH',
+  };
+  return { text: `WAVE ${wave}`, subtext: `${pattern} — ${reads[pattern]}`, t: WAVE.bannerSeconds };
+}
+
+/**
+ * Build the spawn queue for a wave. LINE sends one file from one edge; FAN a
+ * spread from a corner; SPIRAL rotating entry points; SPLITTERS a pack of
+ * splitters; HEAVY ESCORT an armoured heavy screened by rocks.
+ */
+export function startWave(waves, rng, wave) {
+  waves.wave = wave;
+  waves.pattern = patternForWave(wave);
+  waves.queue = [];
+  const count = waveCount(wave);
+  const interval = Math.max(SPAWN.minInterval, SPAWN.interval - wave * SPAWN.intervalPerWave);
+  const pattern = waves.pattern;
+  if (pattern === 'LINE') {
+    const edge = rng.int(0, 3);
+    for (let index = 0; index < count; index += 1) {
+      waves.queue.push({ kind: 'rock', delay: index * interval * 0.8, edge });
+    }
+  } else if (pattern === 'FAN') {
+    const corner = rng.pick([
+      { x: -30, y: -30 }, { x: 1310, y: -30 }, { x: -30, y: 750 }, { x: 1310, y: 750 },
+    ]);
+    for (let index = 0; index < count; index += 1) {
+      waves.queue.push({ kind: index % 3 === 2 ? 'splitter' : 'rock', delay: index * interval, point: corner });
+    }
+  } else if (pattern === 'SPIRAL') {
+    for (let index = 0; index < count; index += 1) {
+      const angle = (index / count) * Math.PI * 2;
+      const point = {
+        x: 640 + Math.cos(angle) * 760,
+        y: 360 + Math.sin(angle) * 520,
+      };
+      waves.queue.push({ kind: index % 4 === 3 ? 'splitter' : 'rock', delay: index * interval * 0.7, point });
+    }
+  } else if (pattern === 'SPLITTERS') {
+    for (let index = 0; index < count; index += 1) {
+      waves.queue.push({ kind: index % 2 === 0 ? 'splitter' : 'rock', delay: index * interval * 0.8 });
+    }
+  } else {
+    // HEAVY ESCORT: one heavy first, then rocks, then a second heavy late.
+    waves.queue.push({ kind: 'heavy', delay: 0 });
+    for (let index = 1; index < count; index += 1) {
+      waves.queue.push({ kind: index === Math.floor(count / 2) ? 'heavy' : 'rock', delay: index * interval * 0.85 });
+    }
+  }
+  waves.banner = bannerFor(wave, pattern);
+  waves.spawnTimer = 0;
+  waves.active = true;
+  waves.intermission = 0;
+}
+
+/**
+ * Advance the wave: spawn what is due, count down the banner, and report
+ * 'clear' when the queue is empty and no meteor is alive.
+ */
+export function updateWaves(waves, rng, meteors, dt) {
+  if (waves.banner && waves.banner.t > 0) waves.banner.t -= dt;
+  if (!waves.active) {
+    if (waves.intermission > 0) {
+      waves.intermission -= dt;
+      if (waves.intermission <= 0) startWave(waves, rng, waves.wave + 1);
+    }
+    return null;
+  }
+  waves.spawnTimer -= dt;
+  while (waves.queue.length > 0 && waves.queue[0].delay <= 0) {
+    const spawn = waves.queue.shift();
+    meteors.push(spawnMeteor(rng, spawn.kind, waves.wave, spawn.point));
+  }
+  for (const spawn of waves.queue) spawn.delay -= dt;
+  if (waves.queue.length === 0 && meteors.length === 0) {
+    waves.active = false;
+    waves.intermission = WAVE.intermissionSeconds;
+    return 'clear';
+  }
+  return null;
+}
