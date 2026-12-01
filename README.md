@@ -1,0 +1,110 @@
+[![make.fun · best-arcade-game-20261201-2000](https://make.fun/badge/best-arcade-game-20261201-2000.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000)
+[![rank](https://make.fun/badge/best-arcade-game-20261201-2000/Arkaeppz/arcade-game-entry/rank.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000)
+[![reward](https://make.fun/badge/best-arcade-game-20261201-2000/Arkaeppz/arcade-game-entry/reward.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000)
+
+# SLINGMOON — orbital defence arcade
+
+An entry for the make.fun bounty
+[Make the best arcade game](https://make.fun/bounty/best-arcade-game-20261201-2000).
+
+A small planet sits at the centre of the screen with a shield ring, and you
+pilot a moonlet on an orbit around it. Scrap meteors fall in from the edges
+on readable trajectories aimed at the planet. One rule, learned in ten
+seconds: **sling the meteors away before they hit the planet.**
+
+## Play
+
+```sh
+node serve.ts          # serves game/ on http://localhost:8080
+```
+
+Open the page in a desktop browser. No build step, no network: every file
+the game loads lives under `game/`, all art is drawn in code and all sound
+is synthesized with WebAudio.
+
+- **Mouse** — hold to aim the sling, release to fire a kinetic pulse from the
+  moonlet. The pulse knocks a meteor off course.
+- **W / S** or **↑ / ↓** — tighten and widen your orbit.
+- **P** or **Esc** — pause. **R** — instant restart, from anywhere.
+- **Space** or click — start from the title or game-over screen.
+
+## Scoring — risk pays
+
+- A **knock** (pulse sends a meteor flying off) scores 100, more while a
+  combo runs.
+- A knocked meteor that **smashes into another meteor chains**: each chain
+  raises the combo multiplier and pays more.
+- A **graze** — a meteor that threads the shield ring without hitting the
+  planet — scores 250 times the graze chain. Grazes inside the window
+  multiply each other, so greedy play close to the planet is the high-score
+  line.
+- Clearing a wave pays 400 + 100 per wave. The best score is kept in the
+  browser between visits.
+
+## Waves
+
+Five named patterns rotate and escalate: LINE, FAN, SPIRAL, SPLITTERS (they
+break into two shards when destroyed) and HEAVY ESCORT (armoured heavies
+need two hits). Each wave is announced on screen; speeds and counts climb
+with the wave number. Three shield pips guard the planet — a hit costs one
+pip, flashes the exact cause, and the game-over screen shows the final
+score, the best, the wave reached and the death recap
+("WAVE 7 — IMPACT FROM THE LEFT").
+
+## Layout
+
+```
+game/index.html        the page (loads style.css and src/main.js)
+game/style.css         the page chrome around the canvas
+game/src/main.js       boot, the fixed-step loop, the screens, shot mode
+game/src/config.js     every tuning number and colour
+game/src/random.js     the seeded random source (deterministic shots)
+game/src/input.js      mouse aim, release-to-fire, keys
+game/src/planet.js     the planet, its shield ring, impact flashes
+game/src/moonlet.js    the orbiting moonlet, the sling, the pulses
+game/src/meteors.js    rocks, splitters, heavies; the nearest threat
+game/src/waves.js      the five named patterns and their escalation
+game/src/collisions.js pulses, meteor chains, planet hits, grazes
+game/src/scoring.js    knocks, combos, graze chains, popups
+game/src/hud.js        score, pips, wave, title, pause, game over
+game/src/audio.js      synthesized SFX and the pulsing music loop
+game/src/render.js     the deep-space backdrop, particles, the draw
+game/src/shots.js      the scripted screenshot scenes (?shot=…)
+```
+
+Screenshots are real renders of the game's own shot mode (seed 7):
+`1-cover.jpg` (wave 4, combo clash, graze sparks),
+`2-escalation.jpg` (wave 8 spiral, graze chain x8),
+`3-title.jpg` (title screen), `4-gameover.jpg` (final score and death recap).
+
+## Build notes and verification
+
+Built in one session on 2026-12-02 (WIB), staged only — no submit, no
+bundle, no GitHub repo from this session.
+
+- **Play-tested in headless Chrome** (CDP driver, real DOM input events):
+  title → click starts wave 1 with 3 shields; W tightens the orbit
+  184 → 128 and S widens it to 272; a crafted graze trajectory scored
+  exactly +250 with graze chain 1; 11 sling knocks scored +2,550; a staged
+  meteor pair chained for combo x2; three planet impacts ended the game
+  (final score 3,650, death recap "WAVE 2 — IMPACT FROM THE RIGHT"); R
+  restarted instantly to wave 1 with a zero score and full shield; P paused
+  and resumed. No console errors or uncaught exceptions in any run.
+- **Screenshots checked at judge size**: the contact sheet (cover at
+  768×480, the rest small beneath) keeps the score, shield pips, wave
+  number, combo/graze readouts and the game-over final score readable.
+  All four are 1280×720 JPEG, each under 256 KiB.
+- **Shot mode is deterministic**: the cover captured twice from seed 7 is
+  byte-identical (same sha256).
+- **Dossier**: `MAKEFUN_OUTPUT_DIR=/tmp/arcade-out node main.ts` writes
+  dossier.json (458,143 bytes, under the 1.5 MiB cap); run twice, the two
+  outputs are byte-identical. `game/` is 16 files in 80 KiB, well inside the
+  993-file / 48 MiB gate.
+- **Fixes made after the first play-test and screenshot pass**: the pause
+  screen now comes from the game state itself (the loop kept its own copy
+  and the state read "play" while paused); the sling line is drawn from the
+  live mouse state (the moonlet's cached aiming flag went stale in staged
+  scenes); the wave banner moved above the planet so it never sits on the
+  clash; wave-clear popups no longer fight the banner; score popups are
+  clamped inside the field at draw time; particle bursts now draw from the
+  seeded random source so shot mode repeats exactly.
