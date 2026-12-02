@@ -1,9 +1,10 @@
 // SLINGMOON — boot and the one loop. Input is read every frame, the world
 // advances in fixed 1/60 s steps (several in a slow frame, none in a fast
-// one), and the renderer paints what is there. The game moves between four
-// screens: title, play, paused and game over.
+// one), and the renderer paints what is there. The game moves between five
+// screens: title, play, the between-wave refit choice, paused and the
+// game-over ledger.
 //
-// ?seed=N fixes the falling pattern. ?shot=cover|escalation|title|gameover
+// ?seed=N fixes the falling pattern. ?shot=cover|escalation|refit|gameover
 // (with &seed=N) stages that scene instead of running the loop, paints it
 // twice and sets window.__shotReady for a screenshot.
 
@@ -15,9 +16,11 @@ import { createPlanet, planetGraze, planetHit, updatePlanet } from './planet.js'
 import { createMoonlet, firePulse, updateMoonlet, updatePulses } from './moonlet.js';
 import { distanceToPlanet, spawnMeteor, splitMeteor, updateMeteors } from './meteors.js';
 import { createWaves, meteorCleared, startWave, updateWaves } from './waves.js';
-import { grazeHits, meteorHits, planetHits, pulseHits } from './collisions.js';
-import { createScoring, scoreChain, scoreClear, scoreGraze, scoreKnock, scoreWaveClear, updateScoring } from './scoring.js';
-import { createRenderer, spawnChainBurst, spawnGrazeSparks, spawnImpactBurst, updateParticles, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { grazeHits, meteorBossHits, meteorHits, planetHits, pulseBossHits, pulseHits } from './collisions.js';
+import { createScoring, recordKill, scoreBossKill, scoreChain, scoreClear, scoreGraze, scoreKnock, scoreWaveClear, updateScoring } from './scoring.js';
+import { createBoss, hitBoss, updateBoss } from './bosses.js';
+import { applyRefit, createRefits, openRefit, refitCardAt } from './refits.js';
+import { createRenderer, spawnChainBurst, spawnGrazeSparks, spawnImpactBurst, updateParticles, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_REFIT, SCREEN_TITLE } from './render.js';
 import { stageShot } from './shots.js';
 
 /** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped, not replayed. */
@@ -48,6 +51,10 @@ function createState(seedValue) {
     particles: [],
     scoring: createScoring(),
     waves: createWaves(),
+    /** The boss entity while a boss wave's giant stands, else null. */
+    boss: null,
+    /** The between-wave refit choice: offers, owned mods, live effects. */
+    refits: createRefits(),
     /** Seconds until the attract mode spawns its next drifting meteor. */
     attractTimer: 0,
   };
@@ -130,13 +137,37 @@ function stepTitle(dt) {
   }
 }
 
+/** Wear the boss down by one; on the killing hit, pay out and clear the sky. */
+function damageBoss() {
+  const boss = state.boss;
+  if (!boss) return;
+  if (!hitBoss(boss, 1)) return;
+  scoreBossKill(state.scoring, boss);
+  spawnImpactBurst(state.particles, boss.x, boss.y, state.rng);
+  spawnChainBurst(state.particles, boss.x, boss.y, state.rng);
+  audio.playChain(3);
+  announce(`${boss.name} down. Boss bonus scored.`);
+  state.boss = null;
+}
+
+/** Take a refit card: apply its effect and start the next wave. */
+function chooseRefit(index) {
+  const def = applyRefit(state, state.refits, index);
+  if (!def) return;
+  state.screen = SCREEN_PLAY;
+  audio.playWaveClear();
+  if (!state.waves.active) startWave(state.waves, state.rng, state.waves.wave + 1);
+  announce(`${def.name} fitted. Wave ${state.waves.wave}.`);
+}
+
 /** One fixed step of live play: move, spawn, collide, score, and end the game when the shield is gone. */
 function stepPlay(dt) {
-  updateMoonlet(state.moonlet, dt, input.orbitDirection(), input);
+  const mods = state.refits.mods;
+  updateMoonlet(state.moonlet, dt, input.orbitDirection(), input, mods.orbitMult);
 
   const fire = input.takeFire();
   if (fire) {
-    const pulse = firePulse(state.moonlet, fire.x, fire.y);
+    const pulse = firePulse(state.moonlet, fire.x, fire.y, mods);
     if (pulse) {
       state.pulses.push(pulse);
       audio.playSling();
@@ -146,31 +177,62 @@ function stepPlay(dt) {
   updatePulses(state.pulses, dt);
   const removed = updateMeteors(state.meteors, dt);
   for (const meteor of removed) {
-    // A meteor that flew off the field unknocked still pays a little.
+    // A meteor that flew off the field unknocked still pays a little; one
+    // that flew off knocked was slung there, and counts as a kill.
     if (!meteor.knocked) scoreClear(state.scoring, meteor);
+    else recordKill(state.scoring, meteor.kind);
     meteorCleared(state.waves, meteor);
   }
 
-  if (updateWaves(state.waves, state.rng, state.meteors, dt) === 'clear') {
+  // The boss, on its waves: field it once, then let it hold and shed.
+  if (state.waves.bossWave && state.waves.active && !state.waves.bossSpawned) {
+    state.waves.bossSpawned = true;
+    state.boss = createBoss(state.rng, state.waves.wave);
+    announce(`${state.boss.name}. Boss wave — wear it down.`);
+  }
+  if (state.boss) updateBoss(state.boss, state.rng, state.meteors, dt, state.waves.wave);
+
+  if (updateWaves(state.waves, state.rng, state.meteors, dt, state.boss !== null) === 'clear') {
     scoreWaveClear(state.scoring, state.waves.wave);
     audio.playWaveClear();
-    announce(`Wave ${state.waves.wave} clear.`);
+    announce(`Wave ${state.waves.wave} clear. Choose a refit.`);
+    // The refit choice opens between waves; the loop starts the next wave
+    // when a card is taken, so the intermission fallback is disarmed.
+    state.waves.intermission = 0;
+    openRefit(state.refits, state.rng);
+    state.screen = SCREEN_REFIT;
+    return;
   }
 
-  const hits = pulseHits(state.pulses, state.meteors);
+  const hits = pulseHits(state.pulses, state.meteors, mods.knockMult);
   for (const meteor of hits.knocked) {
     scoreKnock(state.scoring, meteor);
     audio.playKnock();
   }
   for (const meteor of hits.split) {
+    recordKill(state.scoring, meteor.kind);
     const shards = splitMeteor(state.rng, meteor, state.waves.wave);
     state.meteors.push(...shards);
     spawnChainBurst(state.particles, meteor.x, meteor.y, state.rng);
     meteorCleared(state.waves, meteor);
   }
   for (const meteor of hits.destroyed) {
+    recordKill(state.scoring, meteor.kind);
     spawnChainBurst(state.particles, meteor.x, meteor.y, state.rng);
     meteorCleared(state.waves, meteor);
+  }
+
+  // What is left of the pulses can still reach the boss, and a knocked
+  // meteor slammed into the giant counts as a hit on it too.
+  const bossPulseHits = pulseBossHits(state.pulses, state.boss);
+  for (let index = 0; index < bossPulseHits.length && state.boss; index += 1) {
+    damageBoss();
+    audio.playKnock();
+  }
+  const bossMeteorHits = meteorBossHits(state.meteors, state.boss);
+  for (let index = 0; index < bossMeteorHits.length && state.boss; index += 1) {
+    spawnChainBurst(state.particles, state.boss.x, state.boss.y, state.rng);
+    damageBoss();
   }
 
   for (const pair of meteorHits(state.meteors)) {
@@ -194,7 +256,8 @@ function stepPlay(dt) {
     }
   }
 
-  for (const meteor of grazeHits(state.meteors)) {
+  const grazeBandOuter = PLANET.radius + PLANET.grazeBand + mods.grazeBandBonus;
+  for (const meteor of grazeHits(state.meteors, grazeBandOuter)) {
     scoreGraze(state.scoring, meteor);
     audio.playGraze(state.scoring.grazeChain);
     planetGraze(state.planet);
@@ -222,13 +285,14 @@ const game = {
   audio,
   toTitle,
   startGame,
+  chooseRefit,
   step(dt) {
     stepGame(dt);
   },
 };
 
 // A handle for play-testing and debugging (the hosted game ignores it).
-window.__slingmoon = { game, version: '1.0.0' };
+window.__slingmoon = { game, version: '4.0.0' };
 
 function runShot(name) {
   const scene = stageShot(name, game);
@@ -252,6 +316,21 @@ function runGame() {
     const actions = input.takeActions();
     if (actions & ACTION_RESTART) {
       startGame();
+      return;
+    }
+    // On the refit screen a number key or a click on a card takes it; the
+    // click is a choice here, never a sling shot or a restart.
+    if (state.screen === SCREEN_REFIT) {
+      const pick = input.takeRefitPick();
+      if (pick >= 0) {
+        chooseRefit(pick);
+        return;
+      }
+      const click = input.takeFire();
+      if (click) {
+        const index = refitCardAt(click.x, click.y);
+        if (index >= 0) chooseRefit(index);
+      }
       return;
     }
     // A click on the title or game-over screen starts the game; on the play

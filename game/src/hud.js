@@ -1,10 +1,12 @@
 // The HUD and the screens: score at the top, hi-score beside it, shield pips
-// in a corner, the wave number, the multiplier readout — and the title, pause
-// and game-over screens, where the one rule, the controls and the death recap
-// are spelled out in plain text the judge can read.
+// in a corner, the wave and sector, the multiplier readout, the boss health
+// bar and the TONIGHT kill roster — and the title and pause screens, where
+// the one rule and the controls are spelled out in plain text the judge
+// can read. (The game-over screen is the run ledger, in ledger.js.)
 
-import { FIELD, FONT, LIVES, PALETTE } from './config.js';
-import { deathRecap } from './planet.js';
+import { FIELD, FONT, KIND_NAMES, KIND_ORDER, LIVES, PALETTE } from './config.js';
+import { drawBossBar } from './bosses.js';
+import { drawKindGlyph } from './meteors.js';
 import { multiplierText } from './scoring.js';
 
 function shieldIcon(ctx, x, y, size, lit) {
@@ -51,7 +53,10 @@ export function drawHUD(ctx, state) {
     ctx.fillText(`WAVE ${Math.max(1, waves.wave)}`, 24, 34);
     ctx.font = `700 15px ${FONT}`;
     ctx.fillStyle = PALETTE.muted;
-    ctx.fillText(waves.pattern || 'SLINGMOON', 24, 62);
+    // The sector line: five waves to a sector, a boss closing each one.
+    const sector = Math.floor((Math.max(1, waves.wave) - 1) / 5) + 1;
+    const subline = state.boss ? state.boss.name : `SECTOR ${sector} — ${waves.pattern || 'SLINGMOON'}`;
+    ctx.fillText(subline, 24, 62);
 
     // Wave-progress chip: how far through the current wave the player is.
     if (waves.active && waves.total > 0) {
@@ -82,12 +87,14 @@ export function drawHUD(ctx, state) {
   ctx.fillStyle = PALETTE.muted;
   ctx.fillText(`BEST ${Math.max(scoring.best, scoring.score).toLocaleString('en-US')}`, FIELD.width / 2 + scoreWidth / 2 + 18, 38);
 
-  // Shield pips, top right corner.
+  // Shield pips, top right corner. An Aegis Plate refit adds pips past the
+  // starting three, so the row grows to fit the shield the planet carries.
   ctx.textAlign = 'right';
   ctx.font = `700 15px ${FONT}`;
   ctx.fillStyle = PALETTE.muted;
   ctx.fillText('SHIELD', FIELD.width - 24, 20);
-  for (let index = 0; index < LIVES; index += 1) {
+  const pipCount = Math.max(LIVES, planet.shield);
+  for (let index = 0; index < pipCount; index += 1) {
     shieldIcon(ctx, FIELD.width - 36 - index * 36, 46, 13, index < planet.shield);
   }
 
@@ -101,6 +108,41 @@ export function drawHUD(ctx, state) {
     ctx.strokeText(multiplier.text, FIELD.width / 2, 82);
     ctx.fillStyle = multiplier.colour;
     ctx.fillText(multiplier.text, FIELD.width / 2, 82);
+  }
+
+  // The boss name plate and health bar, while a boss stands.
+  if (state.boss) drawBossBar(ctx, state.boss);
+
+  // TONIGHT: the run's kill roster, down the right edge — every kind with
+  // its glyph and its count, the run's body count at a glance.
+  if (state.screen !== 'title') {
+    const panelX = 1032;
+    const panelY = 122;
+    const panelWidth = 224;
+    const rowHeight = 35;
+    const panelHeight = 44 + KIND_ORDER.length * rowHeight + 8;
+    ctx.fillStyle = PALETTE.panel;
+    ctx.beginPath();
+    ctx.roundRect(panelX, panelY, panelWidth, panelHeight, 12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(143, 240, 255, 0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.font = `900 19px ${FONT}`;
+    ctx.fillStyle = PALETTE.warning;
+    ctx.fillText('TONIGHT', panelX + 16, panelY + 24);
+    ctx.font = `700 17px ${FONT}`;
+    KIND_ORDER.forEach((kind, index) => {
+      const y = panelY + 44 + index * rowHeight + 15;
+      drawKindGlyph(ctx, kind, panelX + 28, y, 11);
+      ctx.fillStyle = PALETTE.muted;
+      ctx.fillText(KIND_NAMES[kind], panelX + 50, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = PALETTE.text;
+      ctx.fillText(`× ${scoring.kills[kind]}`, panelX + panelWidth - 14, y);
+      ctx.textAlign = 'left';
+    });
   }
 
   // Wave banner, fading in the middle of the screen.
@@ -217,56 +259,4 @@ export function drawPaused(ctx) {
   ctx.restore();
 }
 
-/** Game over: the final score big, the best, the wave reached, the death recap. */
-export function drawGameOver(ctx, state) {
-  const { scoring, waves, planet } = state;
-  ctx.save();
-  ctx.fillStyle = 'rgba(4, 8, 26, 0.78)';
-  ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  ctx.font = `900 76px ${FONT}`;
-  ctx.lineWidth = 10;
-  ctx.strokeStyle = 'rgba(4, 8, 26, 0.95)';
-  ctx.strokeText('GAME OVER', FIELD.width / 2, 168);
-  ctx.fillStyle = PALETTE.danger;
-  ctx.fillText('GAME OVER', FIELD.width / 2, 168);
-
-  ctx.font = `700 22px ${FONT}`;
-  ctx.fillStyle = PALETTE.muted;
-  ctx.fillText('FINAL SCORE', FIELD.width / 2, 252);
-  ctx.font = `900 84px ${FONT}`;
-  ctx.fillStyle = PALETTE.text;
-  ctx.fillText(scoring.score.toLocaleString('en-US'), FIELD.width / 2, 316);
-
-  ctx.font = `700 24px ${FONT}`;
-  ctx.fillStyle = PALETTE.warning;
-  ctx.fillText(`BEST  ${Math.max(scoring.best, scoring.score).toLocaleString('en-US')}      WAVE REACHED  ${Math.max(1, waves.wave)}`, FIELD.width / 2, 392);
-
-  // The death recap: a sentence naming the meteor kind and the wave pattern
-  // that landed the final hit — the truth of this run, not a generic line.
-  const recap = deathRecap(planet);
-  if (recap) {
-    ctx.font = `900 28px ${FONT}`;
-    ctx.fillStyle = PALETTE.graze;
-    ctx.fillText(recap.main, FIELD.width / 2, 448);
-    ctx.font = `700 20px ${FONT}`;
-    ctx.fillStyle = PALETTE.muted;
-    ctx.fillText(recap.sub, FIELD.width / 2, 484);
-  } else {
-    ctx.font = `900 28px ${FONT}`;
-    ctx.fillStyle = PALETTE.graze;
-    ctx.fillText('THE SHIELD GAVE OUT', FIELD.width / 2, 448);
-  }
-
-  ctx.font = `400 20px ${FONT}`;
-  ctx.fillStyle = PALETTE.muted;
-  ctx.fillText(`Knocks ${scoring.knocked}   ·   Grazes ${scoring.grazed}   ·   Chains ${scoring.chains}`, FIELD.width / 2, 524);
-  ctx.fillText(`Best combo x${scoring.bestCombo}   ·   Longest graze chain x${scoring.longestChain}`, FIELD.width / 2, 556);
-
-  ctx.font = `900 26px ${FONT}`;
-  ctx.fillStyle = PALETTE.text;
-  ctx.fillText('PRESS R OR SPACE FOR AN INSTANT RESTART', FIELD.width / 2, 600);
-  ctx.restore();
-}
+/** The game-over screen lives in ledger.js: it is a run ledger now. */

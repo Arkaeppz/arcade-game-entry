@@ -25,6 +25,8 @@ export function createInput(canvas) {
     fireX: 0,
     fireY: 0,
     actions: 0,
+    /** A refit card picked by number key (0-2), or -1 for none. */
+    refitPick: -1,
   };
 
   function toField(clientX, clientY) {
@@ -66,6 +68,8 @@ export function createInput(canvas) {
     if (event.code === 'Space' || event.code === 'Enter') {
       state.actions |= ACTION_CONFIRM;
       event.preventDefault();
+    } else if (event.code === 'Digit1' || event.code === 'Digit2' || event.code === 'Digit3') {
+      state.refitPick = Number(event.code.slice(-1)) - 1;
     } else if (event.code === 'KeyP' || event.code === 'Escape') {
       state.actions |= ACTION_PAUSE;
     } else if (event.code === 'KeyR') {
@@ -103,6 +107,12 @@ export function createInput(canvas) {
       if (!state.fireQueued) return null;
       state.fireQueued = false;
       return { x: state.fireX, y: state.fireY };
+    },
+    /** Take the refit card picked by number key (0-2), or -1 for none. */
+    takeRefitPick() {
+      const pick = state.refitPick;
+      state.refitPick = -1;
+      return pick;
     },
     /** Drive the input from a script (the screenshot pilot uses this). */
     drive(mouseX, mouseY, mouseDown, fire) {
