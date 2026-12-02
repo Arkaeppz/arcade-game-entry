@@ -19,6 +19,10 @@ export function createScoring() {
     knocked: 0,
     grazed: 0,
     chains: 0,
+    /** Best combo multiplier reached this run, for the game-over stats. */
+    bestCombo: 0,
+    /** Longest graze chain reached this run, for the game-over stats. */
+    longestChain: 0,
   };
 }
 
@@ -41,6 +45,7 @@ export function scoreKnock(scoring, meteor) {
 /** Two meteors smashed together: the combo climbs and pays more each time. */
 export function scoreChain(scoring, x, y) {
   scoring.combo = Math.min(scoring.combo + 1, COMBO.maxMultiplier);
+  scoring.bestCombo = Math.max(scoring.bestCombo, scoring.combo);
   scoring.comboTimer = COMBO.windowSeconds;
   scoring.chains += 1;
   const points = METEOR.chainPoints * scoring.combo;
@@ -52,6 +57,7 @@ export function scoreChain(scoring, x, y) {
 /** A meteor threaded the graze band: the big money, multiplied by the chain. */
 export function scoreGraze(scoring, meteor) {
   scoring.grazeChain = Math.min(scoring.grazeChain + 1, GRAZE.maxChain);
+  scoring.longestChain = Math.max(scoring.longestChain, scoring.grazeChain);
   scoring.grazeTimer = GRAZE.windowSeconds;
   scoring.grazed += 1;
   const points = METEOR.grazePoints * scoring.grazeChain;

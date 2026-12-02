@@ -49,7 +49,8 @@ need two hits). Each wave is announced on screen; speeds and counts climb
 with the wave number. Three shield pips guard the planet — a hit costs one
 pip, flashes the exact cause, and the game-over screen shows the final
 score, the best, the wave reached and the death recap
-("WAVE 7 — IMPACT FROM THE LEFT").
+("CRUSHED BY A ROCK — SPIRAL WAVE", naming the meteor kind and the wave
+pattern that landed the final hit).
 
 ## Layout
 
@@ -108,3 +109,37 @@ bundle, no GitHub repo from this session.
   clash; wave-clear popups no longer fight the banner; score popups are
   clamped inside the field at draw time; particle bursts now draw from the
   seeded random source so shot mode repeats exactly.
+
+## v2 — surface rebuild (2026-12-02, staged only)
+
+Same mechanics, heavier surface: waves throw more and bigger meteors
+(6 + 3 per wave, capped at 34; radii rock 20 / splitter 24 / heavy 32 /
+shard 12) with faster spawns; impact, graze and chain bursts are richer
+and pulse/knock trails are longer. The planet now has teal continents, a
+tilted ring, a night-side terminator and a lit-limb atmosphere rim; the
+backdrop layers six nebulae, a bright sparkle-star layer and a distant
+planet; each meteor kind has its own silhouette and colour (jagged brown
+rocks, sharp orange shard triangles, long green splitters, steel heavy
+hexagons). A HUD chip reads the wave's progress live
+("WAVE 4 · METEORS 14/18"), and the game-over screen names the killer
+("CRUSHED BY A ROCK — SPIRAL WAVE" plus a kind-specific line) with the
+stats block extended by best combo and longest graze chain.
+
+- **Play-tested in headless Chrome** (same CDP driver, real DOM input
+  events): title → click starts wave 1 with 3 shields; W tightens the
+  orbit 184 → 128 and S widens it to 272; a crafted graze scored exactly
+  +250 with graze chain 1; 14 sling knocks scored +2,500; a staged
+  meteor pair chained twice for combo x3; three planet impacts ended the
+  game (final score 4,100, last hit a rock on the FAN pattern); R
+  restarted instantly to wave 1 with a zero score and full shield; P
+  paused and resumed. No console errors or uncaught exceptions.
+- **Screenshots checked at judge size**: at 320 px wide the cover still
+  reads as orbital defence around a ringed planet and the escalation
+  frame reads busy; crop checks show distinct meteor silhouettes, the
+  combo clash and the flashing graze ring. All four are 1280×720 JPEG,
+  each under 256 KiB (cover 70,781; escalation 64,221; title 99,782;
+  game over 65,722 bytes).
+- **Shot mode is deterministic**: the cover captured twice from seed 7 is
+  byte-identical (same sha256).
+- **Dossier**: `MAKEFUN_OUTPUT_DIR=/tmp/arcade-out-v2 node main.ts` writes
+  dossier.json (496,037 bytes, under the 1.5 MiB cap) with no refusals.

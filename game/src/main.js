@@ -14,7 +14,7 @@ import { ACTION_CONFIRM, ACTION_PAUSE, ACTION_RESTART, createInput } from './inp
 import { createPlanet, planetGraze, planetHit, updatePlanet } from './planet.js';
 import { createMoonlet, firePulse, updateMoonlet, updatePulses } from './moonlet.js';
 import { distanceToPlanet, spawnMeteor, splitMeteor, updateMeteors } from './meteors.js';
-import { createWaves, startWave, updateWaves } from './waves.js';
+import { createWaves, meteorCleared, startWave, updateWaves } from './waves.js';
 import { grazeHits, meteorHits, planetHits, pulseHits } from './collisions.js';
 import { createScoring, scoreChain, scoreClear, scoreGraze, scoreKnock, scoreWaveClear, updateScoring } from './scoring.js';
 import { createRenderer, spawnChainBurst, spawnGrazeSparks, spawnImpactBurst, updateParticles, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
@@ -99,7 +99,7 @@ function endGame() {
   }
   audio.playGameOver();
   const recap = state.planet.lastHit
-    ? `Wave ${state.planet.lastHit.wave}, impact ${state.planet.lastHit.direction.toLowerCase()}.`
+    ? `Wave ${state.planet.lastHit.wave}, a ${state.planet.lastHit.kind} on the ${state.planet.lastHit.pattern} pattern.`
     : 'The shield gave out.';
   announce(`Game over. Final score ${state.scoring.score}. Best ${state.scoring.best}. ${recap} Press R to restart.`);
 }
@@ -148,6 +148,7 @@ function stepPlay(dt) {
   for (const meteor of removed) {
     // A meteor that flew off the field unknocked still pays a little.
     if (!meteor.knocked) scoreClear(state.scoring, meteor);
+    meteorCleared(state.waves, meteor);
   }
 
   if (updateWaves(state.waves, state.rng, state.meteors, dt) === 'clear') {
@@ -165,9 +166,11 @@ function stepPlay(dt) {
     const shards = splitMeteor(state.rng, meteor, state.waves.wave);
     state.meteors.push(...shards);
     spawnChainBurst(state.particles, meteor.x, meteor.y, state.rng);
+    meteorCleared(state.waves, meteor);
   }
   for (const meteor of hits.destroyed) {
     spawnChainBurst(state.particles, meteor.x, meteor.y, state.rng);
+    meteorCleared(state.waves, meteor);
   }
 
   for (const pair of meteorHits(state.meteors)) {
@@ -182,7 +185,8 @@ function stepPlay(dt) {
     spawnImpactBurst(state.particles, PLANET.x + Math.cos(impact.angle) * PLANET.radius, PLANET.y + Math.sin(impact.angle) * PLANET.radius, state.rng);
     audio.playImpact();
     state.shake = 0.6;
-    const shieldLeft = planetHit(state.planet, impact.angle, state.waves.wave);
+    const shieldLeft = planetHit(state.planet, impact.angle, state.waves.wave, impact.meteor.kind, state.waves.pattern);
+    meteorCleared(state.waves, impact.meteor);
     announce(shieldLeft === 1 ? 'Hit. 1 shield left.' : `Hit. ${shieldLeft} shields left.`);
     if (shieldLeft === 0) {
       endGame();

@@ -18,7 +18,7 @@ export const SCREEN_OVER = 'over';
 
 /** A white-hot burst where a meteor hit the planet. */
 export function spawnImpactBurst(particles, x, y, rng) {
-  for (let index = 0; index < 26; index += 1) {
+  for (let index = 0; index < 36; index += 1) {
     const angle = (index / 26) * Math.PI * 2 + rng.next() * 0.3;
     const speed = 120 + rng.next() * 260;
     particles.push({
@@ -34,7 +34,7 @@ export function spawnImpactBurst(particles, x, y, rng) {
 
 /** Green sparks where a graze was threaded. */
 export function spawnGrazeSparks(particles, x, y, rng) {
-  for (let index = 0; index < 14; index += 1) {
+  for (let index = 0; index < 22; index += 1) {
     const angle = rng.next() * Math.PI * 2;
     const speed = 60 + rng.next() * 140;
     particles.push({
@@ -50,7 +50,7 @@ export function spawnGrazeSparks(particles, x, y, rng) {
 
 /** Gold stars where two meteors smashed together. */
 export function spawnChainBurst(particles, x, y, rng) {
-  for (let index = 0; index < 16; index += 1) {
+  for (let index = 0; index < 26; index += 1) {
     const angle = (index / 16) * Math.PI * 2;
     const speed = 90 + rng.next() * 160;
     particles.push({
@@ -90,11 +90,25 @@ export function createRenderer(canvas) {
     twinkle: rng.range(0.5, 2.4),
     phase: rng.range(0, Math.PI * 2),
   }));
+  // A second, brighter layer: a few big stars with a sparkle cross, for depth.
+  const brightStars = Array.from({ length: 34 }, () => ({
+    x: rng.range(40, FIELD.width - 40),
+    y: rng.range(40, FIELD.height - 40),
+    radius: rng.range(1.8, 3.2),
+    twinkle: rng.range(0.4, 1.4),
+    phase: rng.range(0, Math.PI * 2),
+    tint: rng.pick(['#e8f0ff', '#ffe9b8', '#b8e6ff', '#ffd9d9']),
+  }));
   const nebulae = [
     { x: 210, y: 130, radius: 260, colour: '27, 42, 107' },
     { x: 1080, y: 590, radius: 300, colour: '61, 30, 99' },
     { x: 1050, y: 110, radius: 200, colour: '20, 60, 90' },
+    { x: 180, y: 600, radius: 230, colour: '16, 90, 84' },
+    { x: 640, y: 90, radius: 180, colour: '96, 32, 72' },
+    { x: 1150, y: 330, radius: 170, colour: '52, 28, 110' },
   ];
+  // A small distant planet in the upper right, for depth behind the action.
+  const distantPlanet = { x: 1120, y: 120, radius: 20 };
 
   function drawBackground(time) {
     ctx.fillStyle = PALETTE.space;
@@ -113,6 +127,41 @@ export function createRenderer(canvas) {
       ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Bright stars with a sparkle cross, tinted so the field is not monochrome.
+    for (const star of brightStars) {
+      const alpha = 0.55 + 0.4 * Math.sin(time * star.twinkle + star.phase);
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = star.tint;
+      ctx.lineWidth = 1.4;
+      const arm = star.radius * 2.6;
+      ctx.beginPath();
+      ctx.moveTo(star.x - arm, star.y);
+      ctx.lineTo(star.x + arm, star.y);
+      ctx.moveTo(star.x, star.y - arm);
+      ctx.lineTo(star.x, star.y + arm);
+      ctx.stroke();
+      ctx.fillStyle = star.tint;
+      ctx.beginPath();
+      ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Distant planet: a small cold disc with a shaded limb and a crater.
+    ctx.globalAlpha = 0.9;
+    const far = ctx.createRadialGradient(
+      distantPlanet.x - 6, distantPlanet.y - 7, 2,
+      distantPlanet.x, distantPlanet.y, distantPlanet.radius,
+    );
+    far.addColorStop(0, '#aebfd6');
+    far.addColorStop(0.6, '#6d7f99');
+    far.addColorStop(1, '#39465c');
+    ctx.fillStyle = far;
+    ctx.beginPath();
+    ctx.arc(distantPlanet.x, distantPlanet.y, distantPlanet.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(57, 70, 92, 0.8)';
+    ctx.beginPath();
+    ctx.arc(distantPlanet.x - 5, distantPlanet.y + 3, 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.globalAlpha = 1;
   }
 

@@ -4,6 +4,7 @@
 // are spelled out in plain text the judge can read.
 
 import { FIELD, FONT, LIVES, PALETTE } from './config.js';
+import { deathRecap } from './planet.js';
 import { multiplierText } from './scoring.js';
 
 function shieldIcon(ctx, x, y, size, lit) {
@@ -51,6 +52,22 @@ export function drawHUD(ctx, state) {
     ctx.font = `700 15px ${FONT}`;
     ctx.fillStyle = PALETTE.muted;
     ctx.fillText(waves.pattern || 'SLINGMOON', 24, 62);
+
+    // Wave-progress chip: how far through the current wave the player is.
+    if (waves.active && waves.total > 0) {
+      const label = `WAVE ${Math.max(1, waves.wave)} · METEORS ${Math.min(waves.cleared, waves.total)}/${waves.total}`;
+      ctx.font = `800 16px ${FONT}`;
+      const chipWidth = ctx.measureText(label).width + 24;
+      ctx.fillStyle = 'rgba(6, 12, 32, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(24, 76, chipWidth, 30, 15);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(143, 240, 255, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.text;
+      ctx.fillText(label, 36, 91);
+    }
   }
 
   // Score top centre, hi-score beside it.
@@ -227,20 +244,29 @@ export function drawGameOver(ctx, state) {
   ctx.fillStyle = PALETTE.warning;
   ctx.fillText(`BEST  ${Math.max(scoring.best, scoring.score).toLocaleString('en-US')}      WAVE REACHED  ${Math.max(1, waves.wave)}`, FIELD.width / 2, 392);
 
-  // The death recap: the wave and the direction of the impact that ended it.
-  const recap = planet.lastHit
-    ? `WAVE ${planet.lastHit.wave} — IMPACT ${planet.lastHit.direction}`
-    : `WAVE ${Math.max(1, waves.wave)} — THE SHIELD GAVE OUT`;
-  ctx.font = `900 28px ${FONT}`;
-  ctx.fillStyle = PALETTE.graze;
-  ctx.fillText(recap, FIELD.width / 2, 452);
+  // The death recap: a sentence naming the meteor kind and the wave pattern
+  // that landed the final hit — the truth of this run, not a generic line.
+  const recap = deathRecap(planet);
+  if (recap) {
+    ctx.font = `900 28px ${FONT}`;
+    ctx.fillStyle = PALETTE.graze;
+    ctx.fillText(recap.main, FIELD.width / 2, 448);
+    ctx.font = `700 20px ${FONT}`;
+    ctx.fillStyle = PALETTE.muted;
+    ctx.fillText(recap.sub, FIELD.width / 2, 484);
+  } else {
+    ctx.font = `900 28px ${FONT}`;
+    ctx.fillStyle = PALETTE.graze;
+    ctx.fillText('THE SHIELD GAVE OUT', FIELD.width / 2, 448);
+  }
 
   ctx.font = `400 20px ${FONT}`;
   ctx.fillStyle = PALETTE.muted;
-  ctx.fillText(`Knocks ${scoring.knocked}   ·   Grazes ${scoring.grazed}   ·   Chains ${scoring.chains}`, FIELD.width / 2, 500);
+  ctx.fillText(`Knocks ${scoring.knocked}   ·   Grazes ${scoring.grazed}   ·   Chains ${scoring.chains}`, FIELD.width / 2, 524);
+  ctx.fillText(`Best combo x${scoring.bestCombo}   ·   Longest graze chain x${scoring.longestChain}`, FIELD.width / 2, 556);
 
   ctx.font = `900 26px ${FONT}`;
   ctx.fillStyle = PALETTE.text;
-  ctx.fillText('PRESS R OR SPACE FOR AN INSTANT RESTART', FIELD.width / 2, 572);
+  ctx.fillText('PRESS R OR SPACE FOR AN INSTANT RESTART', FIELD.width / 2, 600);
   ctx.restore();
 }

@@ -149,7 +149,7 @@ function stageCover(game) {
     runPilot(game, 3, { fire: true, guard: true });
   }
   const staged = game.state;
-  topUpMeteors(game, 9);
+  topUpMeteors(game, 12);
   // Keep the banner band clear: a meteor parked on the subtext would
   // cover the wave readout the judge needs to read.
   staged.meteors = staged.meteors.filter(
@@ -180,7 +180,7 @@ function stageEscalation(game) {
     runPilot(game, 3, { fire: true, guard: true });
   }
   const staged = game.state;
-  stageSpiral(game, 9);
+  stageSpiral(game, 11);
   // Every popup the pilot left is stale and half-faded by the frame — one
   // was rendering at the left edge, clipped. Drop them all: the readout
   // this shot is about is the graze chain in the HUD, not a popup.

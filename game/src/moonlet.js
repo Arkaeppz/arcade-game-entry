@@ -55,7 +55,7 @@ export function updatePulses(pulses, dt) {
   for (let index = pulses.length - 1; index >= 0; index -= 1) {
     const pulse = pulses[index];
     pulse.trail.push({ x: pulse.x, y: pulse.y });
-    if (pulse.trail.length > 7) pulse.trail.shift();
+    if (pulse.trail.length > 10) pulse.trail.shift();
     pulse.x += pulse.vx * dt;
     pulse.y += pulse.vy * dt;
     pulse.life -= dt;

@@ -81,7 +81,7 @@ export function updateMeteors(meteors, dt) {
     // Knocked meteors cool down and stop counting as chain fuel.
     if (meteor.knockTimer <= 0) meteor.knocked = false;
     meteor.trail.push({ x: meteor.x, y: meteor.y });
-    if (meteor.trail.length > 6) meteor.trail.shift();
+    if (meteor.trail.length > 10) meteor.trail.shift();
     // Gone for good once it is well past an edge.
     if (meteor.x < -90 || meteor.x > FIELD.width + 90 || meteor.y < -90 || meteor.y > FIELD.height + 90) {
       removed.push(meteor);
@@ -113,7 +113,7 @@ export function nearestThreat(meteors) {
   return threat;
 }
 
-/** A jagged rock with a hot rim; the nearest threat burns white-hot. */
+/** One silhouette per kind: jagged rocks, sharp shard triangles, long green splitters, steel heavy hexagons; the nearest threat burns white-hot. */
 export function drawMeteors(ctx, meteors, threat, time) {
   for (const meteor of meteors) {
     const isThreat = meteor === threat;
@@ -142,16 +142,37 @@ export function drawMeteors(ctx, meteors, threat, time) {
       ctx.globalAlpha = 1;
     }
     ctx.rotate(meteor.angle);
+    // One silhouette per kind, so each reads at a glance even at judge size:
+    // rocks are jagged blobs, shards are sharp triangles, splitters are long
+    // green bars that break apart, heavies are steel hexagons.
     ctx.beginPath();
-    for (let index = 0; index < meteor.bumps.length; index += 1) {
-      const angle = (index / meteor.bumps.length) * Math.PI * 2;
-      const r = meteor.radius * meteor.bumps[index];
-      const px = Math.cos(angle) * r;
-      const py = Math.sin(angle) * r;
-      if (index === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    if (meteor.kind === 'shard') {
+      ctx.moveTo(meteor.radius, 0);
+      ctx.lineTo(-meteor.radius * 0.75, meteor.radius * 0.8);
+      ctx.lineTo(-meteor.radius * 0.75, -meteor.radius * 0.8);
+      ctx.closePath();
+    } else if (meteor.kind === 'heavy') {
+      for (let index = 0; index < 6; index += 1) {
+        const angle = (index / 6) * Math.PI * 2;
+        const r = meteor.radius * (0.92 + (meteor.bumps[index] - 1) * 0.5);
+        const px = Math.cos(angle) * r;
+        const py = Math.sin(angle) * r;
+        if (index === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    } else {
+      if (meteor.kind === 'splitter') ctx.scale(1.3, 0.8);
+      for (let index = 0; index < meteor.bumps.length; index += 1) {
+        const angle = (index / meteor.bumps.length) * Math.PI * 2;
+        const r = meteor.radius * meteor.bumps[index];
+        const px = Math.cos(angle) * r;
+        const py = Math.sin(angle) * r;
+        if (index === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
     }
-    ctx.closePath();
     if (isThreat) {
       const hot = ctx.createRadialGradient(0, 0, 1, 0, 0, meteor.radius);
       hot.addColorStop(0, '#ffffff');
@@ -164,6 +185,18 @@ export function drawMeteors(ctx, meteors, threat, time) {
       armour.addColorStop(0.6, '#7c8a9c');
       armour.addColorStop(1, '#3d4756');
       ctx.fillStyle = armour;
+    } else if (meteor.kind === 'shard') {
+      const ember = ctx.createRadialGradient(-meteor.radius * 0.3, -meteor.radius * 0.3, 2, 0, 0, meteor.radius);
+      ember.addColorStop(0, '#ffd27a');
+      ember.addColorStop(0.55, '#ff8c42');
+      ember.addColorStop(1, '#b34a1d');
+      ctx.fillStyle = ember;
+    } else if (meteor.kind === 'splitter') {
+      const shell = ctx.createRadialGradient(-meteor.radius * 0.3, -meteor.radius * 0.3, 2, 0, 0, meteor.radius);
+      shell.addColorStop(0, '#8fc4a4');
+      shell.addColorStop(0.6, '#6fae8e');
+      shell.addColorStop(1, '#3d6b58');
+      ctx.fillStyle = shell;
     } else {
       const rock = ctx.createRadialGradient(-meteor.radius * 0.3, -meteor.radius * 0.3, 2, 0, 0, meteor.radius);
       rock.addColorStop(0, '#b98d68');

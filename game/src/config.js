@@ -47,7 +47,7 @@ export const METEOR = {
   knockBoost: 640,
   /** How long a knocked meteor stays "hot" for chain collisions, in seconds. */
   knockHot: 1.6,
-  radii: { rock: 17, shard: 10, splitter: 20, heavy: 27 },
+  radii: { rock: 20, shard: 12, splitter: 24, heavy: 32 },
   /** Hits to destroy: heavies are armoured and need two. */
   hits: { rock: 1, shard: 1, splitter: 1, heavy: 2 },
   /** Points for knocking a meteor clean off course. */
@@ -61,7 +61,7 @@ export const METEOR = {
 };
 
 /** Seconds between spawns inside a wave, shrinking as waves climb. */
-export const SPAWN = { interval: 1.15, intervalPerWave: 0.055, minInterval: 0.42 };
+export const SPAWN = { interval: 1.0, intervalPerWave: 0.05, minInterval: 0.36 };
 
 /** How long a wave's banner stays up, and the breather between waves. */
 export const WAVE = { bannerSeconds: 2.2, intermissionSeconds: 2.0, maxWave: 99 };
@@ -85,6 +85,12 @@ export const PALETTE = {
   rock: '#9c7a5e',
   rockDark: '#5f4636',
   rockHot: '#ffffff',
+  shard: '#ff8c42',
+  shardCore: '#ffd27a',
+  splitter: '#6fae8e',
+  splitterDark: '#3d6b58',
+  continent: '#3f7d6b',
+  continentDark: '#2a5a4c',
   threat: '#ff5a3c',
   warning: '#ffb02e',
   pulse: '#7fe7ff',
@@ -107,3 +113,6 @@ export const COMPASS = ['FROM THE RIGHT', 'FROM THE LOWER RIGHT', 'FROM BELOW', 
 
 /** The five named wave patterns, in the order they first appear. */
 export const PATTERNS = ['LINE', 'FAN', 'SPIRAL', 'SPLITTERS', 'HEAVY ESCORT'];
+
+/** Display names for the meteor kinds, for the death recap. */
+export const KIND_NAMES = { rock: 'ROCK', shard: 'SHARD', splitter: 'SPLITTER', heavy: 'HEAVY' };

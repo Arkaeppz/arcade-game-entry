@@ -19,12 +19,16 @@ export function createWaves() {
     /** True while the wave is running (queue or live meteors). */
     active: false,
     pattern: '',
+    /** Meteors the wave threw in total, for the progress chip. */
+    total: 0,
+    /** Queue meteors that have left the field, for the progress chip. */
+    cleared: 0,
   };
 }
 
 /** How many meteors a wave throws, growing with the wave number. */
 function waveCount(wave) {
-  return Math.min(26, 4 + wave * 2);
+  return Math.min(34, 6 + wave * 3);
 }
 
 /** Which pattern a wave uses: the five rotate, then repeat harder. */
@@ -92,6 +96,18 @@ export function startWave(waves, rng, wave) {
   waves.spawnTimer = 0;
   waves.active = true;
   waves.intermission = 0;
+  waves.total = count;
+  waves.cleared = 0;
+}
+
+/**
+ * One of the wave's own meteors left the field (knocked off, destroyed, flown
+ * away or impacted). Shards do not count: they were never in the queue, and
+ * counting them would push the chip past the wave's total.
+ */
+export function meteorCleared(waves, meteor) {
+  if (!waves.active || meteor.kind === 'shard') return;
+  waves.cleared = Math.min(waves.total, waves.cleared + 1);
 }
 
 /**
