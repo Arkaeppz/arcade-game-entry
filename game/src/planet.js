@@ -71,12 +71,19 @@ export function drawPlanet(ctx, planet, time) {
   ctx.arc(x, y, radius * 2.1, 0, Math.PI * 2);
   ctx.fill();
 
-  // Tilted ring, back half first: it passes behind the planet.
+  // Tilted ring, back half first: it passes behind the planet. The ring is a
+  // bold gold band with a darker core line, thick enough to survive the
+  // contact sheet's shrink — it is half of the game's signature silhouette.
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-0.35);
-  ctx.strokeStyle = 'rgba(255, 210, 122, 0.28)';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(255, 190, 84, 0.85)';
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius * 1.95, radius * 0.55, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(146, 84, 20, 0.8)';
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.ellipse(0, 0, radius * 1.95, radius * 0.55, 0, 0, Math.PI * 2);
   ctx.stroke();
@@ -99,11 +106,13 @@ export function drawPlanet(ctx, planet, time) {
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.clip();
 
-  // Continents: two landmasses in deep teal-green, fixed in place.
+  // Continents: two landmasses in deep teal-green, drawn as clusters of big
+  // overlapping blobs so each reads as ONE bold shape at judge size, never
+  // as scattered amoeba dots.
   ctx.fillStyle = PALETTE.continent;
   const land = [
-    [-22, -10, 15], [-8, -18, 10], [-30, 2, 9], [-12, 4, 11],
-    [20, 16, 12], [30, 6, 8], [12, 26, 7],
+    [-30, -14, 21], [-12, -25, 15], [-42, 3, 14], [-17, 6, 17],
+    [27, 22, 18], [41, 9, 12], [17, 36, 11],
   ];
   for (const [cx, cy, cr] of land) {
     ctx.beginPath();
@@ -111,12 +120,17 @@ export function drawPlanet(ctx, planet, time) {
     ctx.fill();
   }
   ctx.fillStyle = PALETTE.continentDark;
-  const landShade = [[-18, -6, 7], [22, 18, 6]];
+  const landShade = [[-25, -9, 10], [30, 25, 9]];
   for (const [cx, cy, cr] of landShade) {
     ctx.beginPath();
     ctx.arc(x + cx, y + cy, cr, 0, Math.PI * 2);
     ctx.fill();
   }
+  // A pale polar cap: one more bold landmark on the disc.
+  ctx.fillStyle = 'rgba(244, 247, 255, 0.85)';
+  ctx.beginPath();
+  ctx.arc(x - 6, y - radius + 8, 17, 0, Math.PI * 2);
+  ctx.fill();
 
   // Terminator: the lower-right limb falls into night.
   const night = ctx.createLinearGradient(x - radius, y - radius, x + radius, y + radius);
@@ -127,14 +141,29 @@ export function drawPlanet(ctx, planet, time) {
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   ctx.restore();
 
-  // Ring, front half: the near side of the tilt crosses the planet's face.
+  // Ring, front half: the near side of the tilt crosses the planet's face,
+  // at full strength here so the band reads unbroken across the disc.
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-0.35);
-  ctx.strokeStyle = 'rgba(255, 210, 122, 0.4)';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(255, 190, 84, 0.95)';
+  ctx.lineWidth = 11;
   ctx.beginPath();
   ctx.ellipse(0, 0, radius * 1.95, radius * 0.55, 0, 0, Math.PI);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(146, 84, 20, 0.85)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius * 1.95, radius * 0.55, 0, 0, Math.PI);
+  ctx.stroke();
+  ctx.restore();
+
+  // The ink outline that makes the disc a sticker, not a glow ball.
+  ctx.save();
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(x, y, radius - 1, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
@@ -143,14 +172,14 @@ export function drawPlanet(ctx, planet, time) {
   ctx.strokeStyle = 'rgba(255, 230, 170, 0.65)';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(x, y, radius - 1.5, Math.PI * 0.75, Math.PI * 1.6);
+  ctx.arc(x, y, radius - 3, Math.PI * 0.75, Math.PI * 1.6);
   ctx.stroke();
   ctx.restore();
 
   // Craters, fixed in place so the planet reads as one solid body.
   ctx.fillStyle = 'rgba(138, 47, 22, 0.35)';
   const craters = [
-    [-18, -12, 11], [14, 8, 8], [-6, 22, 6], [26, -20, 5], [-30, 14, 5],
+    [-24, -16, 13], [18, 11, 10], [-8, 29, 8], [34, -27, 7], [-40, 19, 7],
   ];
   for (const [cx, cy, cr] of craters) {
     ctx.beginPath();
@@ -172,9 +201,9 @@ export function drawPlanet(ctx, planet, time) {
   // Shield ring: dashed, breathing slowly, flaring cyan on a graze.
   const pulse = 1 + Math.sin(time * 2.2) * 0.02 + planet.ringFlash * 0.06;
   ctx.save();
-  ctx.setLineDash([14, 10]);
+  ctx.setLineDash([20, 13]);
   ctx.lineDashOffset = -time * 18;
-  ctx.lineWidth = 3 + planet.ringFlash * 3;
+  ctx.lineWidth = 5 + planet.ringFlash * 4;
   ctx.strokeStyle = planet.ringFlash > 0
     ? `rgba(92, 242, 200, ${0.55 + planet.ringFlash * 0.45})`
     : 'rgba(143, 240, 255, 0.5)';

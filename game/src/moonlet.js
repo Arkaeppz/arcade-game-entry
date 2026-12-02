@@ -92,8 +92,8 @@ export function drawMoonlet(ctx, moonlet, input, time) {
     const ny = dx / (length || 1);
     ctx.save();
     ctx.strokeStyle = PALETTE.sling;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([10, 7]);
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([13, 8]);
     ctx.lineDashOffset = -time * 60;
     ctx.beginPath();
     ctx.moveTo(moonlet.x, moonlet.y);
@@ -116,11 +116,12 @@ export function drawMoonlet(ctx, moonlet, input, time) {
     ctx.restore();
   }
 
-  // The moonlet itself: a small cratered moon with a bright rim on the sun side.
+  // The moonlet itself: a cratered moon with the same ink outline as every
+  // other sprite, so the hero reads as one bold shape among bold shapes.
   const bob = Math.sin(time * 3) * 1.5;
   ctx.save();
   ctx.translate(moonlet.x, moonlet.y + bob);
-  const body = ctx.createRadialGradient(-4, -5, 2, 0, 0, MOONLET.radius);
+  const body = ctx.createRadialGradient(-5, -6, 2, 0, 0, MOONLET.radius);
   body.addColorStop(0, '#ffffff');
   body.addColorStop(0.6, PALETTE.moonlet);
   body.addColorStop(1, PALETTE.moonletShade);
@@ -128,27 +129,30 @@ export function drawMoonlet(ctx, moonlet, input, time) {
   ctx.beginPath();
   ctx.arc(0, 0, MOONLET.radius, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
   ctx.fillStyle = 'rgba(141, 153, 168, 0.7)';
   ctx.beginPath();
-  ctx.arc(-4, -2, 3.5, 0, Math.PI * 2);
-  ctx.arc(5, 4, 2.5, 0, Math.PI * 2);
-  ctx.arc(2, -7, 2, 0, Math.PI * 2);
+  ctx.arc(-5, -3, 4.5, 0, Math.PI * 2);
+  ctx.arc(6, 5, 3.2, 0, Math.PI * 2);
+  ctx.arc(3, -9, 2.6, 0, Math.PI * 2);
   ctx.fill();
   // Sling band around the moonlet.
   ctx.strokeStyle = PALETTE.sling;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.arc(0, 0, MOONLET.radius + 3.5, moonlet.angle * 0.5, moonlet.angle * 0.5 + Math.PI * 1.2);
+  ctx.arc(0, 0, MOONLET.radius + 5, moonlet.angle * 0.5, moonlet.angle * 0.5 + Math.PI * 1.2);
   ctx.stroke();
   ctx.restore();
 }
 
-/** Pulses: white-hot cores with a cyan trail. */
+/** Pulses: white-hot cores with a thick cyan trail that survives the shrink. */
 export function drawPulses(ctx, pulses) {
   for (const pulse of pulses) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(127, 231, 255, 0.55)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(127, 231, 255, 0.6)';
+    ctx.lineWidth = 5;
     ctx.beginPath();
     pulse.trail.forEach((point, index) => {
       if (index === 0) ctx.moveTo(point.x, point.y);

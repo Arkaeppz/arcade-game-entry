@@ -7,6 +7,7 @@
 
 import { MOONLET, PLANET, STEP } from './config.js';
 import { distanceToPlanet, nearestThreat, spawnMeteor } from './meteors.js';
+import { firePulse } from './moonlet.js';
 import { startWave } from './waves.js';
 import { planetGraze } from './planet.js';
 import { scoreChain } from './scoring.js';
@@ -84,13 +85,13 @@ function stageComboClash(game) {
   const second = live[1] ?? spawnMeteor(state.rng, 'rock', state.waves.wave, { x: 448, y: 308 });
   if (!state.meteors.includes(first)) state.meteors.push(first);
   if (!state.meteors.includes(second)) state.meteors.push(second);
-  // The clash sits lower-left, clear of the HUD, the banner and the planet.
-  const midX = 330;
-  const midY = 480;
-  first.x = midX - 12;
-  first.y = midY - 8;
-  second.x = midX + 12;
-  second.y = midY + 8;
+  // The clash sits lower-left, clear of the HUD and the planet.
+  const midX = 360;
+  const midY = 470;
+  first.x = midX - 14;
+  first.y = midY - 9;
+  second.x = midX + 14;
+  second.y = midY + 9;
   first.knocked = true;
   second.knocked = true;
   first.knockTimer = 1.2;
@@ -99,6 +100,13 @@ function stageComboClash(game) {
   first.vy = -60;
   second.vx = 140;
   second.vy = 60;
+  // Backfill both trails so the knocked streaks draw in the still frame.
+  for (const meteor of [first, second]) {
+    meteor.trail = [];
+    for (let k = 8; k >= 1; k -= 1) {
+      meteor.trail.push({ x: meteor.x - meteor.vx * 0.018 * k, y: meteor.y - meteor.vy * 0.018 * k });
+    }
+  }
   state.scoring.combo = 2;
   state.scoring.comboTimer = 3;
   scoreChain(state.scoring, midX, midY - 30);
@@ -108,31 +116,66 @@ function stageComboClash(game) {
 /** Top the field up with real meteors at several distances from the planet, so an action shot reads at a glance. */
 function topUpMeteors(game, count) {
   const state = game.state;
-  const angles = [0.4, 1.5, 2.6, 3.6, 4.7, 5.6];
-  const radii = [210, 300, 390, 470, 250, 430, 340, 520, 190];
+  const angles = [0.35, 1.45, 2.55, 3.55, 4.65, 5.55, 0.95, 2.05, 3.05, 4.15, 5.15, 0.65, 1.75, 2.85, 3.95, 5.0, 6.0, 1.15];
+  const radii = [185, 245, 320, 405, 495, 215, 290, 375, 460, 545, 205, 340, 430, 265, 385, 505, 300, 470];
+  const kinds = ['rock', 'splitter', 'rock', 'heavy', 'shard'];
   for (let index = 0; index < count; index += 1) {
-    const angle = angles[index % angles.length] + index * 0.35;
+    let angle = angles[index % angles.length] + index * 0.13;
     const radius = radii[index % radii.length];
-    const point = {
+    let point = {
       x: PLANET.x + Math.cos(angle) * radius,
       y: PLANET.y + Math.sin(angle) * radius,
     };
-    const kind = index % 4 === 3 ? 'heavy' : index % 3 === 2 ? 'splitter' : 'rock';
-    state.meteors.push(spawnMeteor(state.rng, kind, state.waves.wave, point));
+    // Keep the score band clear: a staged meteor parked under the digits
+    // or over the multiplier readout costs more than its density earns.
+    if (point.y < 145 && point.x > 415 && point.x < 865) {
+      angle += 2.2;
+      point = {
+        x: PLANET.x + Math.cos(angle) * radius,
+        y: PLANET.y + Math.sin(angle) * radius,
+      };
+    }
+    state.meteors.push(spawnMeteor(state.rng, kinds[index % kinds.length], state.waves.wave, point));
   }
+}
+
+/**
+ * Fire a real pulse from the moonlet and freeze it part-way to its target,
+ * trail laid behind it, so an action frame shows the weapon in flight and
+ * not only its dashed aim line.
+ */
+function stagePulseInFlight(game, aimX, aimY, travelSeconds) {
+  const state = game.state;
+  state.moonlet.cooldown = 0;
+  const pulse = firePulse(state.moonlet, aimX, aimY);
+  if (!pulse) return;
+  pulse.x += pulse.vx * travelSeconds;
+  pulse.y += pulse.vy * travelSeconds;
+  pulse.trail = [];
+  for (let k = 6; k >= 1; k -= 1) {
+    pulse.trail.push({ x: pulse.x - pulse.vx * 0.016 * k, y: pulse.y - pulse.vy * 0.016 * k });
+  }
+  state.pulses.push(pulse);
 }
 
 /** A spiral arm of meteors winding in toward the planet, so the escalation shot's pattern reads as a spiral at a glance. */
 function stageSpiral(game, count) {
   const state = game.state;
   for (let index = 0; index < count; index += 1) {
-    const angle = 0.7 + index * 0.58;
-    const radius = 150 + index * 34;
+    // A half-radian step over fourteen meteors winds the arm a full turn
+    // and a quarter — tight enough that the eye follows it inward instead
+    // of reading a ring — and the radius grows steadily along the arm.
+    const angle = 0.7 + index * 0.5;
+    const radius = 152 + index * 33;
     const point = {
       x: Math.max(90, Math.min(1190, PLANET.x + Math.cos(angle) * radius)),
-      y: Math.max(120, Math.min(650, PLANET.y + Math.sin(angle) * radius)),
+      y: Math.max(110, Math.min(660, PLANET.y + Math.sin(angle) * radius)),
     };
-    state.meteors.push(spawnMeteor(state.rng, index === 4 ? 'splitter' : 'rock', state.waves.wave, point));
+    const kind = index % 5 === 4 ? 'heavy' : index % 3 === 2 ? 'splitter' : 'rock';
+    const meteor = spawnMeteor(state.rng, kind, state.waves.wave, point);
+    // The arm swells as it winds out: small at the planet, big at the tail.
+    meteor.radius *= 0.88 + index * 0.028;
+    state.meteors.push(meteor);
   }
 }
 
@@ -149,22 +192,25 @@ function stageCover(game) {
     runPilot(game, 3, { fire: true, guard: true });
   }
   const staged = game.state;
-  topUpMeteors(game, 12);
-  // Keep the banner band clear: a meteor parked on the subtext would
-  // cover the wave readout the judge needs to read.
-  staged.meteors = staged.meteors.filter(
-    (meteor) => !(meteor.x > 340 && meteor.x < 940 && meteor.y > 120 && meteor.y < 245),
-  );
+  topUpMeteors(game, 18);
   // Every popup the pilot left is stale by the frame: drop them all. The
   // only popup on the cover is the staged x3 clash, added fresh below.
   staged.scoring.popups = [];
-  // The wave banner, caught while it fades.
-  staged.waves.banner = { text: 'WAVE 4', subtext: 'SPLITTERS — THEY BREAK APART — HIT THEM TWICE', t: 0.9 };
+  // The pilot's stray bursts go too — one drifted onto the score digits
+  // in the v3 pass. The bursts on the cover are the staged ones below.
+  staged.particles = [];
+  // No wave banner on the cover: in v2 it sat across the planet and ate
+  // the centre of the frame. The wave number, the pattern name and the
+  // progress chip in the HUD already carry the criterion-1 evidence.
+  staged.waves.banner = null;
   stageComboClash(game);
-  spawnGrazeSparks(staged.particles, PLANET.x + 78, PLANET.y - 62, staged.rng);
-  spawnGrazeSparks(staged.particles, PLANET.x - 84, PLANET.y + 46, staged.rng);
+  spawnGrazeSparks(staged.particles, PLANET.x + 92, PLANET.y - 74, staged.rng);
+  spawnGrazeSparks(staged.particles, PLANET.x - 98, PLANET.y + 54, staged.rng);
   const threat = nearestThreat(staged.meteors);
   if (threat) game.input.drive(threat.x, threat.y, true, false);
+  // Two pulses frozen in flight: the weapon reads as action, not UI.
+  if (threat) stagePulseInFlight(game, threat.x, threat.y, 0.3);
+  stagePulseInFlight(game, PLANET.x + 330, PLANET.y - 260, 0.22);
   staged.scoring.best = Math.max(staged.scoring.best, staged.scoring.score);
 }
 
@@ -180,11 +226,27 @@ function stageEscalation(game) {
     runPilot(game, 3, { fire: true, guard: true });
   }
   const staged = game.state;
-  stageSpiral(game, 11);
+  stageSpiral(game, 14);
+  topUpMeteors(game, 5);
+  // One spiral meteor knocked clean off the arm, streaks behind it: the
+  // escalation frame shows the fight going both ways, not a parade.
+  const knocked = staged.meteors[staged.meteors.length - 6];
+  if (knocked) {
+    knocked.knocked = true;
+    knocked.knockTimer = 1.4;
+    const away = Math.atan2(knocked.y - PLANET.y, knocked.x - PLANET.x);
+    knocked.vx = Math.cos(away) * 520;
+    knocked.vy = Math.sin(away) * 520;
+    knocked.trail = [];
+    for (let k = 8; k >= 1; k -= 1) {
+      knocked.trail.push({ x: knocked.x - knocked.vx * 0.018 * k, y: knocked.y - knocked.vy * 0.018 * k });
+    }
+  }
   // Every popup the pilot left is stale and half-faded by the frame — one
   // was rendering at the left edge, clipped. Drop them all: the readout
   // this shot is about is the graze chain in the HUD, not a popup.
   staged.scoring.popups = [];
+  staged.particles = [];
   // The graze chain is the readout this shot is about, not the combo.
   staged.scoring.combo = 0;
   staged.scoring.comboTimer = 0;

@@ -11,21 +11,21 @@ export const STEP = 1 / 60;
 export const PLANET = {
   x: FIELD.width / 2,
   y: FIELD.height / 2,
-  radius: 62,
+  radius: 80,
   /** The shield ring the moonlet orbits inside of; grazes are judged against this band. */
-  shieldRadius: 96,
+  shieldRadius: 118,
   /** A meteor that comes closer than radius + this without hitting scores a graze. */
-  grazeBand: 34,
+  grazeBand: 44,
 };
 
 export const LIVES = 3;
 
 export const MOONLET = {
-  radius: 14,
+  radius: 19,
   /** Orbit radius: W / Up tightens it, S / Down widens it. */
-  orbitMin: 128,
-  orbitMax: 272,
-  orbitStart: 184,
+  orbitMin: 148,
+  orbitMax: 308,
+  orbitStart: 216,
   orbitSpeed: 260,
   /** Radians per second the moonlet sweeps around the planet on its own. */
   angularSpeed: 1.05,
@@ -33,7 +33,7 @@ export const MOONLET = {
   fireCooldown: 0.22,
   /** How fast a fired pulse travels, pixels per second. */
   pulseSpeed: 980,
-  pulseRadius: 11,
+  pulseRadius: 14,
 };
 
 export const METEOR = {
@@ -47,7 +47,7 @@ export const METEOR = {
   knockBoost: 640,
   /** How long a knocked meteor stays "hot" for chain collisions, in seconds. */
   knockHot: 1.6,
-  radii: { rock: 20, shard: 12, splitter: 24, heavy: 32 },
+  radii: { rock: 28, shard: 18, splitter: 34, heavy: 44 },
   /** Hits to destroy: heavies are armoured and need two. */
   hits: { rock: 1, shard: 1, splitter: 1, heavy: 2 },
   /** Points for knocking a meteor clean off course. */
@@ -72,6 +72,8 @@ export const COMBO = { windowSeconds: 3.0, maxMultiplier: 8 };
 export const GRAZE = { windowSeconds: 4.0, maxChain: 12 };
 
 export const PALETTE = {
+  /** The hard ink outline every sprite carries, so shapes stay bold when shrunk. */
+  ink: '#0a0e24',
   space: '#04081a',
   nebulaA: '#1b2a6b',
   nebulaB: '#3d1e63',

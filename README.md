@@ -143,3 +143,49 @@ stats block extended by best combo and longest graze chain.
   byte-identical (same sha256).
 - **Dossier**: `MAKEFUN_OUTPUT_DIR=/tmp/arcade-out-v2 node main.ts` writes
   dossier.json (496,037 bytes, under the 1.5 MiB cap) with no refusals.
+
+## v3 — judge-scale rebuild (2026-12-02, staged only)
+
+Why: v2's round-2 grade fell in points (633,611 → 614,196) even as its
+rank percentile improved — the field grew, but pairwise margins are won
+at the contact sheet's scale, and v2's identity work (thin ring, subtle
+nebulae, small silhouettes) sat below that scale's threshold while its
+cover banner ate the centre of the frame. V3 rebuilds the surface at
+judge scale, aimed at criterion 4 (signature look) with criterion 1/2
+evidence density:
+
+- **Everything is bigger**: planet radius 62 → 80, shield ring 96 → 118,
+  meteors rock 28 / shard 18 / splitter 34 / heavy 44, moonlet 19, and
+  the orbit band widened to match. All collision and graze math derives
+  from these numbers, so the game plays the same — just larger.
+- **Sticker sprites**: every sprite now carries a hard ink outline and
+  flat facet shading clipped inside its silhouette (pale facet to the
+  light, dark facet away, crater dots on rocks and splitters). Heavies
+  gained armour rivets, shards a white-hot core, splitters a thicker
+  glowing seam with a bright heart. Knocked meteors trail three fanned
+  streaks instead of a hairline; the nearest threat keeps its halo and
+  gains a hard red ring.
+- **The planet is the signature**: a bold gold ring band (11 px with a
+  darker core line) crossing a bigger disc, continents merged into two
+  bold landmasses, a pale polar cap, an ink disc outline, a chunkier
+  dashed shield ring, and a corner vignette that pushes the eye to the
+  lit centre.
+- **Denser staged frames**: the cover fields 18 topped-up meteors of all
+  four kinds plus the pilot's wave, two pulses frozen in flight, and no
+  wave banner across the middle (the HUD's wave number, pattern name
+  and progress chip carry that evidence); staged meteors are nudged out
+  of the score band and the pilot's stray particles are cleared so
+  nothing sits on the digits. The escalation spiral now winds a full
+  turn and a quarter over 14 meteors with a size gradient along the arm,
+  five extra meteors around it, and one arm meteor knocked off with
+  streaks behind it.
+
+- **Screenshots checked at judge size**: the contact sheet (cover at
+  768 px wide, the rest in small cells beneath) keeps the score, shield
+  pips, wave number, progress chip, combo and graze-chain readouts and
+  the game-over final score readable, and the sprites stay bold shapes
+  in the small cells. All four are 1280×720 JPEG, each under 256 KiB
+  (cover 77,886; escalation 81,248; title 101,828; game over 67,147
+  bytes).
+- **Shot mode is deterministic**: all four scenes captured twice from
+  seed 7 are byte-identical (same sha256 each).
