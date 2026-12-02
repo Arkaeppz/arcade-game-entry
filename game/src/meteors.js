@@ -25,7 +25,8 @@ export function spawnMeteor(rng, kind, wave, point) {
   const dx = targetX - start.x;
   const dy = targetY - start.y;
   const distance = Math.hypot(dx, dy) || 1;
-  const speed = METEOR.speed + wave * METEOR.speedPerWave + rng.range(-METEOR.speedJitter, METEOR.speedJitter);
+  const baseSpeed = METEOR.speed + wave * METEOR.speedPerWave + rng.range(-METEOR.speedJitter, METEOR.speedJitter);
+  const speed = baseSpeed * (METEOR.speedKind[kind] ?? 1);
   const radius = METEOR.radii[kind];
   return {
     id: nextId++,
@@ -113,10 +114,68 @@ export function nearestThreat(meteors) {
   return threat;
 }
 
+/**
+ * A small flat glyph of a kind, for the kill counters and the run ledger:
+ * the same silhouette the sprite carries, shrunk to icon size.
+ */
+export function drawKindGlyph(ctx, kind, x, y, r) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  if (kind === 'shard' || kind === 'dart') {
+    ctx.moveTo(r, 0);
+    ctx.lineTo(-r * 0.75, r * 0.8);
+    ctx.lineTo(-r * 0.75, -r * 0.8);
+    ctx.closePath();
+  } else if (kind === 'heavy') {
+    for (let index = 0; index < 6; index += 1) {
+      const angle = (index / 6) * Math.PI * 2;
+      const px = Math.cos(angle) * r * 0.95;
+      const py = Math.sin(angle) * r * 0.95;
+      if (index === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  } else if (kind === 'splitter') {
+    ctx.rect(-r, -r * 0.45, r * 2, r * 0.9);
+  } else if (kind === 'orb') {
+    ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+  } else {
+    for (let index = 0; index < 7; index += 1) {
+      const angle = (index / 7) * Math.PI * 2;
+      const rr = r * (index % 2 === 0 ? 1 : 0.82);
+      const px = Math.cos(angle) * rr;
+      const py = Math.sin(angle) * rr;
+      if (index === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+  const fills = {
+    rock: PALETTE.rock, shard: PALETTE.shard, splitter: PALETTE.splitter,
+    heavy: '#c9d4e2', dart: PALETTE.dart, orb: PALETTE.orbCore,
+  };
+  ctx.fillStyle = fills[kind] ?? PALETTE.rock;
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Trace one meteor's silhouette path (no fill or stroke): each kind keeps its own shape. */
 function traceMeteorOutline(ctx, meteor) {
   ctx.beginPath();
-  if (meteor.kind === 'shard') {
+  if (meteor.kind === 'dart') {
+    // A sleek needle: a long point and two short fins.
+    ctx.moveTo(meteor.radius * 1.5, 0);
+    ctx.lineTo(-meteor.radius * 0.9, meteor.radius * 0.62);
+    ctx.lineTo(-meteor.radius * 0.45, 0);
+    ctx.lineTo(-meteor.radius * 0.9, -meteor.radius * 0.62);
+    ctx.closePath();
+  } else if (meteor.kind === 'orb') {
+    ctx.arc(0, 0, meteor.radius, 0, Math.PI * 2);
+  } else if (meteor.kind === 'shard') {
     ctx.moveTo(meteor.radius, 0);
     ctx.lineTo(-meteor.radius * 0.75, meteor.radius * 0.8);
     ctx.lineTo(-meteor.radius * 0.75, -meteor.radius * 0.8);
@@ -166,6 +225,20 @@ function meteorBaseFill(ctx, meteor, isThreat) {
     ember.addColorStop(0.55, '#ff8c42');
     ember.addColorStop(1, '#b34a1d');
     return ember;
+  }
+  if (meteor.kind === 'dart') {
+    const needle = ctx.createRadialGradient(-meteor.radius * 0.3, -meteor.radius * 0.3, 2, 0, 0, meteor.radius);
+    needle.addColorStop(0, '#ffffff');
+    needle.addColorStop(0.55, PALETTE.dart);
+    needle.addColorStop(1, PALETTE.dartDark);
+    return needle;
+  }
+  if (meteor.kind === 'orb') {
+    const voidOrb = ctx.createRadialGradient(-meteor.radius * 0.3, -meteor.radius * 0.3, 2, 0, 0, meteor.radius);
+    voidOrb.addColorStop(0, '#6d439e');
+    voidOrb.addColorStop(0.6, PALETTE.orb);
+    voidOrb.addColorStop(1, '#24103f');
+    return voidOrb;
   }
   if (meteor.kind === 'splitter') {
     const shell = ctx.createRadialGradient(-meteor.radius * 0.3, -meteor.radius * 0.3, 2, 0, 0, meteor.radius);
@@ -259,7 +332,9 @@ export function drawMeteors(ctx, meteors, threat, time) {
       ctx.arc(0, 0, meteor.radius * 1.45, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.rotate(meteor.angle);
+    // A dart flies point-first: its needle follows its velocity, not its spin.
+    if (meteor.kind === 'dart') ctx.rotate(Math.atan2(meteor.vy, meteor.vx));
+    else ctx.rotate(meteor.angle);
     if (meteor.kind === 'splitter') ctx.scale(1.3, 0.8);
     // One silhouette per kind, so each reads at a glance even at judge size:
     // rocks are jagged blobs, shards are sharp triangles, splitters are long
@@ -310,6 +385,38 @@ export function drawMeteors(ctx, meteors, threat, time) {
       ctx.beginPath();
       ctx.arc(0, 0, meteor.radius * 0.14, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // Dart spine: a bright line down the needle, so its direction reads.
+    if (meteor.kind === 'dart') {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(meteor.radius * 1.1, 0);
+      ctx.lineTo(-meteor.radius * 0.5, 0);
+      ctx.stroke();
+    }
+    // Void orb: a pulsing core inside a thin ring — it drinks light.
+    if (meteor.kind === 'orb') {
+      const pulse = 0.8 + Math.sin(time * 3.4 + meteor.id) * 0.2;
+      ctx.fillStyle = PALETTE.orbCore;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(0, 0, meteor.radius * 0.34 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(199, 125, 255, 0.8)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, meteor.radius * 0.68, 0, Math.PI * 2);
+      ctx.stroke();
+      // Hit pips around the rim: one darkens per hit taken.
+      for (let pip = 0; pip < meteor.hits; pip += 1) {
+        const pipAngle = -Math.PI / 2 + pip * (Math.PI * 2 / meteor.hits);
+        ctx.fillStyle = pip < meteor.hits - meteor.hp ? 'rgba(10, 6, 20, 0.9)' : '#eafff8';
+        ctx.beginPath();
+        ctx.arc(Math.cos(pipAngle) * meteor.radius * 0.86, Math.sin(pipAngle) * meteor.radius * 0.86, meteor.radius * 0.09, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }

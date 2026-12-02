@@ -17,8 +17,8 @@ export function createMoonlet() {
   };
 }
 
-export function updateMoonlet(moonlet, dt, orbitDirection, input) {
-  moonlet.angle += MOONLET.angularSpeed * dt;
+export function updateMoonlet(moonlet, dt, orbitDirection, input, speedMult = 1) {
+  moonlet.angle += MOONLET.angularSpeed * speedMult * dt;
   moonlet.radius = Math.min(
     MOONLET.orbitMax,
     Math.max(MOONLET.orbitMin, moonlet.radius + orbitDirection * MOONLET.orbitSpeed * dt),
@@ -31,21 +31,23 @@ export function updateMoonlet(moonlet, dt, orbitDirection, input) {
 
 /**
  * Fire a pulse from the moonlet toward the aim point. Returns the pulse, or
- * null while the cooldown is running.
+ * null while the cooldown is running. `mods` carries the refit effects
+ * that shape a shot: the Rapid Sling's shorter cooldown, the Wide Sling's
+ * fatter pulse.
  */
-export function firePulse(moonlet, aimX, aimY) {
+export function firePulse(moonlet, aimX, aimY, mods) {
   if (moonlet.cooldown > 0) return null;
   const dx = aimX - moonlet.x;
   const dy = aimY - moonlet.y;
   const length = Math.hypot(dx, dy);
   if (length < 4) return null;
-  moonlet.cooldown = MOONLET.fireCooldown;
+  moonlet.cooldown = MOONLET.fireCooldown * (mods?.fireCooldownMult ?? 1);
   return {
     x: moonlet.x,
     y: moonlet.y,
     vx: (dx / length) * MOONLET.pulseSpeed,
     vy: (dy / length) * MOONLET.pulseSpeed,
-    radius: MOONLET.pulseRadius,
+    radius: MOONLET.pulseRadius + (mods?.pulseRadiusBonus ?? 0),
     life: 1.4,
     trail: [],
   };
