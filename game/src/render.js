@@ -9,12 +9,16 @@ import { drawPlanet } from './planet.js';
 import { drawMoonlet, drawPulses } from './moonlet.js';
 import { drawMeteors, nearestThreat } from './meteors.js';
 import { drawPopups } from './scoring.js';
-import { drawGameOver, drawHUD, drawPaused, drawTitle } from './hud.js';
+import { drawHUD, drawPaused, drawTitle } from './hud.js';
+import { drawLedger } from './ledger.js';
+import { drawRefit } from './refits.js';
+import { drawBoss } from './bosses.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
 export const SCREEN_PAUSED = 'paused';
 export const SCREEN_OVER = 'over';
+export const SCREEN_REFIT = 'refit';
 
 /** A white-hot burst where a meteor hit the planet. */
 export function spawnImpactBurst(particles, x, y, rng) {
@@ -202,6 +206,7 @@ export function createRenderer(canvas) {
       const threat = nearestThreat(state.meteors);
       drawPlanet(ctx, state.planet, time);
       drawMeteors(ctx, state.meteors, threat, time);
+      if (state.boss) drawBoss(ctx, state.boss, time);
       drawMoonlet(ctx, state.moonlet, input, time);
       drawPulses(ctx, state.pulses);
       drawParticles(state.particles);
@@ -210,8 +215,12 @@ export function createRenderer(canvas) {
 
       if (screen === SCREEN_TITLE) drawTitle(ctx, state.scoring, time);
       else if (screen === SCREEN_PAUSED) drawPaused(ctx);
-      else if (screen === SCREEN_OVER) drawGameOver(ctx, state);
-      else drawHUD(ctx, state);
+      else if (screen === SCREEN_OVER) drawLedger(ctx, state);
+      else if (screen === SCREEN_REFIT) {
+        // The HUD stays up behind the choice: the run's state is the context.
+        drawHUD(ctx, state);
+        drawRefit(ctx, state);
+      } else drawHUD(ctx, state);
 
       // The HUD stays on the title's attract mode too, so the sheet's title
       // shot still shows a score, pips and a wave number.

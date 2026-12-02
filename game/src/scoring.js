@@ -2,7 +2,7 @@
 // popups that show the player what each one paid. Risk pays: a graze is worth
 // far more than a plain knock, and graze chains multiply.
 
-import { COMBO, GRAZE, METEOR, PALETTE } from './config.js';
+import { BOSS, COMBO, GRAZE, METEOR, PALETTE } from './config.js';
 
 export function createScoring() {
   return {
@@ -23,7 +23,25 @@ export function createScoring() {
     bestCombo: 0,
     /** Longest graze chain reached this run, for the game-over stats. */
     longestChain: 0,
+    /**
+     * Where every point came from, for the run ledger: each scoring
+     * function adds into its own bucket, and the buckets sum to the score.
+     */
+    sources: { knocks: 0, chains: 0, grazes: 0, waves: 0, boss: 0, drift: 0 },
+    /** Kills per meteor kind this run — the TONIGHT roster counters. */
+    kills: { rock: 0, shard: 0, splitter: 0, heavy: 0, dart: 0, orb: 0 },
+    /** Bosses felled this run. */
+    bossesFelled: 0,
+    /** Waves cleared this run. */
+    wavesCleared: 0,
+    /** Combo/graze window stretch from the Chain Keeper refit (1 = stock). */
+    windowMult: 1,
   };
+}
+
+/** Count one kill of a kind: destroyed, split open, or knocked off the field. */
+export function recordKill(scoring, kind) {
+  if (kind in scoring.kills) scoring.kills[kind] += 1;
 }
 
 export function addPopup(scoring, x, y, text, colour) {
@@ -33,10 +51,12 @@ export function addPopup(scoring, x, y, text, colour) {
   if (scoring.popups.length > 12) scoring.popups.shift();
 }
 
-/** A pulse knocked a meteor off course: flat points, plus the combo pays. */
+/** A pulse knocked a meteor off course: its kind's value, plus the combo pays. */
 export function scoreKnock(scoring, meteor) {
-  const points = METEOR.knockPoints * (1 + Math.min(scoring.combo, COMBO.maxMultiplier));
+  const value = METEOR.value[meteor.kind] ?? METEOR.knockPoints;
+  const points = value * (1 + Math.min(scoring.combo, COMBO.maxMultiplier));
   scoring.score += points;
+  scoring.sources.knocks += points;
   scoring.knocked += 1;
   addPopup(scoring, meteor.x, meteor.y - meteor.radius - 6, `+${points}`, PALETTE.pulse);
   return points;
@@ -46,10 +66,11 @@ export function scoreKnock(scoring, meteor) {
 export function scoreChain(scoring, x, y) {
   scoring.combo = Math.min(scoring.combo + 1, COMBO.maxMultiplier);
   scoring.bestCombo = Math.max(scoring.bestCombo, scoring.combo);
-  scoring.comboTimer = COMBO.windowSeconds;
+  scoring.comboTimer = COMBO.windowSeconds * scoring.windowMult;
   scoring.chains += 1;
   const points = METEOR.chainPoints * scoring.combo;
   scoring.score += points;
+  scoring.sources.chains += points;
   addPopup(scoring, x, y, `COMBO x${scoring.combo}  +${points}`, PALETTE.combo);
   return points;
 }
@@ -58,10 +79,11 @@ export function scoreChain(scoring, x, y) {
 export function scoreGraze(scoring, meteor) {
   scoring.grazeChain = Math.min(scoring.grazeChain + 1, GRAZE.maxChain);
   scoring.longestChain = Math.max(scoring.longestChain, scoring.grazeChain);
-  scoring.grazeTimer = GRAZE.windowSeconds;
+  scoring.grazeTimer = GRAZE.windowSeconds * scoring.windowMult;
   scoring.grazed += 1;
   const points = METEOR.grazePoints * scoring.grazeChain;
   scoring.score += points;
+  scoring.sources.grazes += points;
   addPopup(scoring, meteor.x, meteor.y - meteor.radius - 6, `GRAZE x${scoring.grazeChain}  +${points}`, PALETTE.graze);
   return points;
 }
@@ -70,6 +92,8 @@ export function scoreGraze(scoring, meteor) {
 export function scoreWaveClear(scoring, wave) {
   const points = 400 + wave * 100;
   scoring.score += points;
+  scoring.sources.waves += points;
+  scoring.wavesCleared += 1;
   addPopup(scoring, 640, 580, `WAVE ${wave} CLEAR  +${points}`, PALETTE.combo);
   return points;
 }
@@ -77,6 +101,17 @@ export function scoreWaveClear(scoring, wave) {
 /** A meteor that flew off the field unknocked still pays a little. */
 export function scoreClear(scoring, meteor) {
   scoring.score += METEOR.clearPoints;
+  scoring.sources.drift += METEOR.clearPoints;
+}
+
+/** A boss felled: the run's biggest single payout, in its own ledger bucket. */
+export function scoreBossKill(scoring, boss) {
+  const points = BOSS.killBase + boss.wave * BOSS.killPerWave;
+  scoring.score += points;
+  scoring.sources.boss += points;
+  scoring.bossesFelled += 1;
+  addPopup(scoring, boss.x, boss.y - boss.radius - 10, `BOSS DOWN  +${points}`, PALETTE.combo);
+  return points;
 }
 
 export function updateScoring(scoring, dt) {
