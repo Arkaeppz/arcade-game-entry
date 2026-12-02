@@ -47,9 +47,13 @@ export const METEOR = {
   knockBoost: 640,
   /** How long a knocked meteor stays "hot" for chain collisions, in seconds. */
   knockHot: 1.6,
-  radii: { rock: 28, shard: 18, splitter: 34, heavy: 44 },
-  /** Hits to destroy: heavies are armoured and need two. */
-  hits: { rock: 1, shard: 1, splitter: 1, heavy: 2 },
+  radii: { rock: 28, shard: 18, splitter: 34, heavy: 44, dart: 16, orb: 38 },
+  /** Hits to destroy: heavies are armoured and need two, void orbs three. */
+  hits: { rock: 1, shard: 1, splitter: 1, heavy: 2, dart: 1, orb: 3 },
+  /** Speed multiplier per kind: darts streak in, void orbs drift. */
+  speedKind: { dart: 1.75, orb: 0.55 },
+  /** What a knock on each kind pays before the combo factor: risk pays. */
+  value: { rock: 100, shard: 100, splitter: 100, heavy: 150, dart: 200, orb: 300 },
   /** Points for knocking a meteor clean off course. */
   knockPoints: 100,
   /** Points for a meteor smashed out of the field by a chain hit. */
@@ -65,6 +69,21 @@ export const SPAWN = { interval: 1.0, intervalPerWave: 0.05, minInterval: 0.36 }
 
 /** How long a wave's banner stays up, and the breather between waves. */
 export const WAVE = { bannerSeconds: 2.2, intermissionSeconds: 2.0, maxWave: 99 };
+
+/** Bosses: one every fifth wave, hovering at a standoff while it sheds minions. */
+export const BOSS = {
+  /** How far from the planet a boss holds while it orbits, in pixels. */
+  standoff: 430,
+  /** Radians per second a boss drifts around the planet. */
+  orbitSpeed: 0.13,
+  /** Seconds between the minions a live boss sheds. */
+  minionInterval: 2.6,
+  /** Most live minions a boss keeps in the field at once. */
+  maxMinions: 6,
+  /** Points for felling a boss, plus this much per wave number. */
+  killBase: 1500,
+  killPerWave: 100,
+};
 
 /** Combo: chain hits inside this window keep the multiplier alive. */
 export const COMBO = { windowSeconds: 3.0, maxMultiplier: 8 };
@@ -91,6 +110,10 @@ export const PALETTE = {
   shardCore: '#ffd27a',
   splitter: '#6fae8e',
   splitterDark: '#3d6b58',
+  dart: '#bfe9ff',
+  dartDark: '#3d7ea6',
+  orb: '#4b2a7a',
+  orbCore: '#c77dff',
   continent: '#3f7d6b',
   continentDark: '#2a5a4c',
   threat: '#ff5a3c',
@@ -117,4 +140,7 @@ export const COMPASS = ['FROM THE RIGHT', 'FROM THE LOWER RIGHT', 'FROM BELOW', 
 export const PATTERNS = ['LINE', 'FAN', 'SPIRAL', 'SPLITTERS', 'HEAVY ESCORT'];
 
 /** Display names for the meteor kinds, for the death recap. */
-export const KIND_NAMES = { rock: 'ROCK', shard: 'SHARD', splitter: 'SPLITTER', heavy: 'HEAVY' };
+export const KIND_NAMES = { rock: 'ROCK', shard: 'SHARD', splitter: 'SPLITTER', heavy: 'HEAVY', dart: 'DART', orb: 'VOID ORB' };
+
+/** The roster order the kill counters and the run ledger list kinds in. */
+export const KIND_ORDER = ['rock', 'shard', 'splitter', 'heavy', 'dart', 'orb'];

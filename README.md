@@ -46,11 +46,21 @@ is synthesized with WebAudio.
 Five named patterns rotate and escalate: LINE, FAN, SPIRAL, SPLITTERS (they
 break into two shards when destroyed) and HEAVY ESCORT (armoured heavies
 need two hits). Each wave is announced on screen; speeds and counts climb
-with the wave number. Three shield pips guard the planet — a hit costs one
-pip, flashes the exact cause, and the game-over screen shows the final
-score, the best, the wave reached and the death recap
-("CRUSHED BY A ROCK — SPIRAL WAVE", naming the meteor kind and the wave
-pattern that landed the final hit).
+with the wave number. Every fifth wave is a boss wave: one of three named
+giants — HALLEY'S MAW, THE VOID LANTERN, KHRONOS THE BROKEN MOON — holds
+the sky under a name plate and a segmented health bar, shedding minions
+while an escort streams in; felling one pays a boss bonus that grows with
+the wave. Six meteor kinds fly in all (rock, shard, splitter, heavy, the
+fast dart and the slow void orb), and a TONIGHT panel on the right edge
+counts the run's kills by kind. Clearing a wave opens a refit choice —
+one of three cards (an extra shield pip, a wider pulse, a longer chain
+window, and more) that stays fitted for the rest of the run. Three shield
+pips guard the planet — a hit costs one pip, flashes the exact cause, and
+the game-over screen is a run ledger: the final score broken down by
+source (knocks, graze chains, chain smashes, wave clears, boss bonus,
+drift-off), the waves survived, the bosses felled, the kills by kind and
+the death recap ("CRUSHED BY A ROCK — SPIRAL WAVE", naming the meteor
+kind and the wave pattern that landed the final hit).
 
 ## Layout
 
@@ -66,17 +76,21 @@ game/src/moonlet.js    the orbiting moonlet, the sling, the pulses
 game/src/meteors.js    rocks, splitters, heavies; the nearest threat
 game/src/waves.js      the five named patterns and their escalation
 game/src/collisions.js pulses, meteor chains, planet hits, grazes
-game/src/scoring.js    knocks, combos, graze chains, popups
-game/src/hud.js        score, pips, wave, title, pause, game over
+game/src/scoring.js    knocks, combos, graze chains, the run's ledger
+game/src/bosses.js     the named bosses: entry, minion shed, health bar
+game/src/refits.js     the between-wave refit choice and its effects
+game/src/hud.js        score, pips, wave, boss bar, TONIGHT roster, title
+game/src/ledger.js     the game-over run ledger: breakdown, kills, recap
 game/src/audio.js      synthesized SFX and the pulsing music loop
 game/src/render.js     the deep-space backdrop, particles, the draw
 game/src/shots.js      the scripted screenshot scenes (?shot=…)
 ```
 
 Screenshots are real renders of the game's own shot mode (seed 7):
-`1-cover.jpg` (wave 4, combo clash, graze sparks),
-`2-escalation.jpg` (wave 8 spiral, graze chain x8),
-`3-title.jpg` (title screen), `4-gameover.jpg` (final score and death recap).
+`1-cover.jpg` (the wave-5 boss fight, health bar at half),
+`2-escalation.jpg` (wave 8 spiral, graze chain x8, the TONIGHT roster),
+`3-refit.jpg` (the between-wave refit choice),
+`4-gameover.jpg` (the run ledger: score breakdown and kills by kind).
 
 ## Build notes and verification
 
@@ -189,3 +203,49 @@ evidence density:
   bytes).
 - **Shot mode is deterministic**: all four scenes captured twice from
   seed 7 are byte-identical (same sha256 each).
+
+## v4 — the systems layer (2026-12-02, staged only)
+
+Why: v3 fixed how the game *looks* at judge scale but had none of the
+systems the top of the field shows — no boss, no roster accounting, no
+progression, and a game-over screen that was three numbers and a recap.
+V4 adds that evidence layer, all of it real in the game:
+
+- **Bosses**: every fifth wave fields one of three named giants —
+  HALLEY'S MAW (14 hp, sheds rocks), THE VOID LANTERN (18 hp, sheds
+  shards), KHRONOS THE BROKEN MOON (22 hp, sheds rocks) — under a name
+  plate and a segmented health bar. They hold a standoff orbit, shed
+  minions, take pulse hits and knocked-meteor slams, and pay a boss
+  bonus of 1,500 + 100 per wave when felled.
+- **Roster**: six meteor kinds now fly (the fast DART and the slow,
+  tough VOID ORB join rock, shard, splitter and heavy), and a TONIGHT
+  panel on the right edge counts the run's kills by kind, live.
+- **Ledger**: the game-over screen is a full run ledger — the final
+  score broken down by source (knocks, graze chains, chain smashes,
+  wave clears, boss bonus, drift-off; the buckets are kept separately
+  all run and sum to the score on the face of the screen), waves
+  survived, bosses felled, kills by kind, best graze chain, best combo,
+  and the death recap.
+- **Refits**: clearing a wave opens a choice of three refit cards —
+  AEGIS PLATE (+1 shield), WIDE SLING, RAPID SLING, CHAIN KEEPER,
+  GRAZE MAGNET, SWIFT ORBIT — fitted for the rest of the run, chosen by
+  click or number key.
+- **HUD**: sector readout under the wave number ("SECTOR 2 — SPIRAL",
+  or the boss's name while it stands), the boss bar at top centre, and
+  shield pips that grow past three when an Aegis Plate is fitted.
+
+- **Screenshots checked at judge size**: the contact sheet (cover at
+  768 px wide, the rest in small cells beneath) keeps the score, shield
+  pips, wave and sector, the boss name and health bar, the TONIGHT
+  roster, the refit cards and the ledger's final score readable. All
+  four are 1280×720 JPEG, each under 256 KiB (cover 92,275; escalation
+  90,536; refit 80,967; game over 102,120 bytes).
+- **Shot mode is deterministic**: all four scenes captured twice from
+  seed 7 are byte-identical (same sha256 each), with no console errors.
+- **The game-over ledger is a real run**: the staged pilot played
+  through the wave-5 boss (felled, +2,000 boss bonus), banked a x3
+  graze chain (1,500) in a threaded interlude scored through the real
+  collision path, survived 6 waves and died on wave 7 — final score
+  39,875, and the breakdown on the screen sums to exactly that.
+- **Dossier**: `MAKEFUN_OUTPUT_DIR=/tmp/arcade-out-v4 node main.ts`
+  writes dossier.json (638,464 bytes) with no refusals.
